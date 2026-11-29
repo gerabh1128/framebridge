@@ -82,3 +82,7 @@ PayPal's shareable link with an opaque recipient ID. Check the recipient and
 donation settings in a signed-out browser before deployment. Keep the project
 payment URL in deployment configuration and account email addresses out of
 the public site.
+
+## Native distribution addendum (29 November 2026)
+
+The .18 website has an additive native download section in addition to the original portable catalog. The [native metadata](https://framebridge.betancourt.one/assets/native-release.json) and independent signed `SHA256SUMS-native` identify the optional Debian 13, Ubuntu 24.04 and Linux Mint 22.x packages. Preserve the existing portable download, source files, stable APT index and PeerPush backlink. The current portable renderer does not automatically render this additive section; preserve the verified native section and metadata on deployment until a reviewed dual-mode renderer is integrated. Do not use a portable-only rebuild to remove the published native links.
