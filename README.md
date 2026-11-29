@@ -9,7 +9,19 @@ Use a central gateway and enrolled nodes to administer Linux computers you contr
 
 ## Portable Linux distribution
 
-The 0.3.9+fbterm.18 release assembly targets Debian 13, Ubuntu 24.04 and Linux Mint 22.x on amd64 with one private CPython runtime. Use it only after the official release catalog identifies this exact version and its signed artifact. The signed archive channel is designed to use a permanent URI and the independently trusted archive key. Earlier releases and their separate package profiles remain historical.
+**Current release: FrameBridge 0.3.9+fbterm.18 — signed portable Linux release.**
+
+[**Download the current release on GitHub**](https://github.com/gerabh1128/framebridge/releases/tag/v0.3.9%2Bfbterm.18) · [Official installation and verification guide](https://framebridge.betancourt.one/download/) · [FrameBridge on PeerPush](https://peerpush.com/p/framebridge-nrns)
+
+| Supported Linux distribution | Architecture | Installer |
+| --- | --- | --- |
+| Debian 13 | amd64 | Universal DEB |
+| Ubuntu 24.04 | amd64 | Universal DEB |
+| Linux Mint 22.x | amd64 | Universal DEB |
+
+The same signed DEB (75,233,872 bytes) contains a private CPython 3.13.18 runtime for all three targets; it does not replace system Python. [Download the DEB from GitHub Releases](https://github.com/gerabh1128/framebridge/releases/download/v0.3.9%2Bfbterm.18/FrameBridge-0.3.9%2Bfbterm.18-linux-amd64-cp313.deb), then independently verify the signed checksums and signing fingerprint using the official guide before installation. The signed APT channel uses a permanent URI and the independently trusted archive key. Earlier releases and their separate package profiles remain historical.
+
+The exact .18 package passed native Linux Mint 22.3 X11 tests and was installed and checked on Debian 13. Equivalent new Ubuntu graphical certification is not claimed. See the [release-source record](docs/RELEASE-SOURCE-0.3.9+fbterm.18.md).
 
 The persistent FBTERM job history is informational only. Inspect exact job details, recorded duration, exit code and verified output; ask the authorized administrator in the conversation to investigate. Do not replay an unknown outcome. Prepare local maintenance before changing packages, and verify the actual outcome afterwards.
 
@@ -27,7 +39,7 @@ Start on the Linux computer you want to connect, with a person at its terminal o
 
 One portable amd64 DEB contains the fixed CPython 3.13.18 runtime. System Python is retained for GTK/GI and system maintenance. Supported release targets are Debian 13, Ubuntu 24.04 and Mint 22.x; other releases, architectures and native Wayland control are not certified by this assembly.
 
-Only after official publication, obtain the DEB and detached signature through the [official download page](https://framebridge.betancourt.one/download/). Independently verify the archive fingerprint, signature and hash before installation.
+Obtain the published DEB and detached signature through the [official download page](https://framebridge.betancourt.one/download/) or the [current GitHub Release](https://github.com/gerabh1128/framebridge/releases/tag/v0.3.9%2Bfbterm.18). Independently verify the archive fingerprint, signature and hash before installation.
 
 ~~~bash
 sudo apt install ./FrameBridge-0.3.9+fbterm.18-linux-amd64-cp313.deb
