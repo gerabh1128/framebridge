@@ -3,9 +3,13 @@
 > **Upgrade safety:** stop affected FrameBridge profiles before updating the package. The new maintenance gate refuses active-profile replacement; it does not stop or replay jobs automatically. See [cold package maintenance](docs/PACKAGE-MAINTENANCE.md). The [Original FBTERM viewer](docs/FBTERM-VIEWER.md) supports profile-isolated titles and explicit pause/resume.
 
 
-**Administer your Linux network from a connected conversation.**
+**MCP-native distributed execution runtime for AI agents on Linux.**
+
+Administer your Linux network from a connected conversation.
 
 Use a central gateway and enrolled nodes to administer Linux computers you control. Run commands and return to persistent Bash terminals; an existing X11 desktop adds optional graphical tools. ChatGPT remains hosted; FrameBridge runs the tools on your Linux computers.
+
+FrameBridge provides deterministic job scheduling, resource reservations, durable execution evidence and approved-node routing. It is the execution layer of an AI-agent architecture, not a standalone autonomous agent harness: ChatGPT retains the model context, reasoning and tool-selection loop. Independent FBEXEC calls do not share arbitrary Bash state; use the explicit persistent terminal workflow when session state is needed. [Read the architecture and its boundaries](docs/ARCHITECTURE.md) · [Public architecture guide](https://framebridge.betancourt.one/docs/architecture/).
 
 ## Linux distribution
 

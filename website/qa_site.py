@@ -86,6 +86,20 @@ def main():
         failures.append('Support must use the dedicated donation section and an off-site payment link')
     if ('Donate with PayPal' in support) != bool(os.environ.get('FRAMEBRIDGE_PAYPAL_DONATION_URL')):
         failures.append('Support payment action does not match the configured channel')
+    arch=(DIST/'docs/architecture/index.html').read_text()
+    if 'MCP-native distributed execution runtime' not in arch or 'not an autonomous language-model agent' not in arch:
+        failures.append('Architecture positioning or limitation missing')
+    for name in ('index.html','docs/index.html'):
+        if 'href="/docs/architecture/"' not in (DIST/name).read_text():
+            failures.append('Missing architecture navigation from '+name)
+    arch_meta=json.loads((BASE/'release.json').read_text())
+    if arch_meta.get('state')=='ready':
+        canonical=arch_meta['site_url'].rstrip('/')+'/docs/architecture/'
+        if '<link rel="canonical" href="'+html.escape(canonical,quote=True)+'">' not in arch:
+            failures.append('Architecture canonical URL missing')
+        if canonical not in (DIST/'llms.txt').read_text():
+            failures.append('Architecture navigation index missing')
+        http_paths.add('/llms.txt')
     css=(DIST/'assets/site.css').read_text()
     assert css.count('{')==css.count('}'),'CSS brace mismatch'
     class Quiet(SimpleHTTPRequestHandler):
@@ -107,6 +121,9 @@ def main():
         shutil.copyfile(BASE/'build_site.py',web/'build_site.py')
         shutil.copyfile(BASE/'release_catalog.py',web/'release_catalog.py')
         shutil.copyfile(BASE/'native_catalog.py',web/'native_catalog.py')
+        shutil.copyfile(BASE/'architecture_page.py',web/'architecture_page.py')
+        (temp/'docs').mkdir()
+        shutil.copyfile(BASE.parent/'docs/ARCHITECTURE.md',temp/'docs/ARCHITECTURE.md')
         shutil.copytree(BASE/'src',web/'src')
         (web/'assets').mkdir()
         for p in (BASE/'assets').iterdir():
@@ -139,7 +156,7 @@ def main():
                 failures.append('Ready robots.txt must allow crawling and advertise the sitemap')
             urls=ElementTree.parse(web/'dist/sitemap.xml').findall('.//{*}loc')
             actual_urls={url.text for url in urls}
-            required_urls={site_url+path for path in ('/','/download/','/docs/','/support/')}
+            required_urls={site_url+path for path in ('/','/download/','/docs/','/docs/architecture/','/support/')}
             if not required_urls<=actual_urls or len(actual_urls)!=len(urls):
                 failures.append('Ready sitemap must list the canonical public pages once')
             q=Inspect();q.feed((web/'dist/download/index.html').read_text())
