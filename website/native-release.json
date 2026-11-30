@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "version": "0.3.9+fbterm.18",
+  "state": "ready",
+  "published": "2026-11-29",
+  "distribution_mode": "optional-native-direct-download",
+  "signing_fingerprint": "69D0E9D83699F96AB986B06F3C24F85D892A517E",
+  "checksums_url": "/downloads/fbterm18/SHA256SUMS-native",
+  "checksums_signature_url": "/downloads/fbterm18/SHA256SUMS-native.asc",
+  "profiles": [
+    {
+      "filename": "FrameBridge-0.3.9+fbterm.18-debian13-amd64-py313.deb",
+      "url": "/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-debian13-amd64-py313.deb",
+      "signature_url": "/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-debian13-amd64-py313.deb.asc",
+      "size_bytes": 13493204,
+      "sha256": "a990dd43ba874b5da1880aa38f113a4dc5888f0392fa8aa08fb150e20db299e1",
+      "label": "Debian 13",
+      "profile_id": "debian13-amd64-py313",
+      "architecture": "amd64",
+      "runtime": "System Python 3.13"
+    },
+    {
+      "filename": "FrameBridge-0.3.9+fbterm.18-ubuntu24.04-amd64-py312.deb",
+      "url": "/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-ubuntu24.04-amd64-py312.deb",
+      "signature_url": "/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-ubuntu24.04-amd64-py312.deb.asc",
+      "size_bytes": 13495084,
+      "sha256": "d4789e52a4918d0a1098fe9c1195ac4c6548e035b91ea8da80aea0988bce1a82",
+      "label": "Ubuntu 24.04",
+      "profile_id": "ubuntu24.04-amd64-py312",
+      "architecture": "amd64",
+      "runtime": "System Python 3.12"
+    },
+    {
+      "filename": "FrameBridge-0.3.9+fbterm.18-mint22-amd64-py312.deb",
+      "url": "/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-mint22-amd64-py312.deb",
+      "signature_url": "/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-mint22-amd64-py312.deb.asc",
+      "size_bytes": 13495036,
+      "sha256": "eac5ba0b15cf7150a84545264f8dbb1a34328cf8008dc7a563a631441a39ec4f",
+      "label": "Linux Mint 22.x",
+      "profile_id": "mint22-amd64-py312",
+      "architecture": "amd64",
+      "runtime": "System Python 3.12"
+    }
+  ],
+  "source": {
+    "filename": "FrameBridge-0.3.9+fbterm.18-native-source.tar.gz",
+    "url": "/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-native-source.tar.gz",
+    "signature_url": "/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-native-source.tar.gz.asc",
+    "size_bytes": 27849057,
+    "sha256": "c0ecd1d1f530231103e16fb95770d654254b8e4f53fb55e36f2f893e7ba857e7"
+  },
+  "source_manifest": {
+    "filename": "FrameBridge-0.3.9+fbterm.18-native-source-manifest.json",
+    "url": "/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-native-source-manifest.json",
+    "signature_url": "/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-native-source-manifest.json.asc",
+    "size_bytes": 462781,
+    "sha256": "75bd105664901ee56d1438cbe908ae39fa035ea4332d60c0d7cae0149f108d1a"
+  },
+  "universal_recommended": true,
+  "stable_apt_unchanged": true
+}

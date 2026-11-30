@@ -60,6 +60,23 @@ def main():
                 if u.fragment not in other.ids:failures.append('Missing target fragment '+value)
         for item in q.scripts:
             if item.get('src')!='/assets/site.js':failures.append('Unexpected script source')
+    import runpy
+    meta_actual=json.loads((BASE/'release.json').read_text())
+    native_actual=runpy.run_path(str(BASE/'native_catalog.py'))['load'](meta_actual,BASE)
+    if native_actual is not None:
+        expected=json.loads((DIST/'assets/native-release.json').read_text())
+        if native_actual!=expected:failures.append('Native metadata was not preserved')
+        page=(DIST/'download/index.html').read_text()
+        parsed=Inspect();parsed.feed(page)
+        required=[native_actual['checksums_url'],native_actual['checksums_signature_url']]
+        for item in native_actual['profiles']+[native_actual['source'],native_actual['source_manifest']]:
+            required.extend([item['url'],item['signature_url']])
+        if any(parsed.links.count(url)!=1 for url in required):failures.append('Missing or duplicate native download links')
+        if 'native-packages' not in parsed.ids:failures.append('Missing native anchor')
+        if '/download/#native-packages' not in (DIST/'index.html').read_text():failures.append('Missing native homepage link')
+        blocks=[x for x in parsed.code if 'SHA256SUMS-native.asc' in x and 'sudo apt install' in x]
+        if len(blocks)!=1:failures.append('Missing native verification block')
+        elif subprocess.run(['/bin/bash','-n'],input=blocks[0],text=True,capture_output=True).returncode:failures.append('Native shell syntax invalid')
     support=(DIST/'support/index.html').read_text()
     for name in ('index.html','download/index.html'):
         page=(DIST/name).read_text()
@@ -89,11 +106,14 @@ def main():
         temp=Path(td);web=temp/'web';web.mkdir()
         shutil.copyfile(BASE/'build_site.py',web/'build_site.py')
         shutil.copyfile(BASE/'release_catalog.py',web/'release_catalog.py')
+        shutil.copyfile(BASE/'native_catalog.py',web/'native_catalog.py')
         shutil.copytree(BASE/'src',web/'src')
         (web/'assets').mkdir()
         for p in (BASE/'assets').iterdir():
             if p.is_file():shutil.copyfile(p,web/'assets'/p.name)
         fixture=json.loads(json.dumps(meta))
+        # Exercise portable-only compatibility separately from the exact dual catalog tests.
+        fixture.pop('native_catalog_file',None)
         portable=fixture.get("package_mode")=="portable"
         import runpy
         fixture.update(state='ready',signing_fingerprint=runpy.run_path(str(BASE/'release_catalog.py'))["FINGERPRINT"],checksums_url='/downloads/TEST-SHA256SUMS',checksums_signature_url='/downloads/TEST-SHA256SUMS.asc')

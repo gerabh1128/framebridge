@@ -4,6 +4,8 @@
 - Show the recorded claim-to-finish duration when available. Keep the persistent viewer, read-only VTE client, and existing execution safety and maintenance controls.
 - Retain historical review and job records. No external review task or notification service.
 
+- Distribution addendum (29 November 2026): the three optional signed native amd64 profiles are available beside the unchanged universal package and stable APT channel. Use the [native guide and separate signed checksums](https://framebridge.betancourt.one/download/#native-packages). The native source archive and manifest have distinct public filenames; see the release-source record for their original builder names and exact hashes.
+
 # 0.3.9+fbterm.17 — persistent viewer correction
 
 - Launch the profile-owned GTK/VTE viewer with distribution Python, keeping the private execution interpreter separate.
@@ -19,7 +21,9 @@
 - Durable owner review requests and new unknown-outcome notifications use exact job identity and digest. Authorized acknowledgements do not constitute resolution. A functioning authenticated transport is needed for remote retrieval.
 - Retains verified original FBTERM activity display and local owner controls. No claim of public availability or unsupported distribution compatibility is made by the source assembly.
 
-# Private candidate 0.3.9+fbterm.15
+# 0.3.9+fbterm.15 — historical signed release
+
+The following development notes describe the candidate that was subsequently published as the signed historical release on 25 November 2026. [Release-source record](docs/RELEASE-SOURCE-0.3.9+fbterm.15.md).
 
 Correct header visibility ownership; preserve the approved classic .14
 viewer unchanged. Default header text updates cannot toggle tmux visibility.
