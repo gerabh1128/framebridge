@@ -5,8 +5,8 @@ Acquire-By-Hash: yes
 Architectures: amd64
 Codename: stable
 Components: main
-Date: Fri, 04 Dec 2026 14:37:54 +0000
-Valid-Until: Sun, 03 Jan 2027 14:37:54 +0000
+Date: Sun, 06 Dec 2026 20:31:20 +0000
+Valid-Until: Sun, 20 Dec 2026 20:31:20 +0000
 Label: FrameBridge
 Origin: FrameBridge
 Suite: stable
@@ -24,8 +24,8 @@ SHA512:
  5fac0548da0083ba6a78bb204f25708f9462a11b20bb02aafae057c699ddf0de45e57a4f4f4f769fc567a6d7f007a98a7f9b0e2a3545ee848442c45173e3b84a             1141 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQRp0OnYNpn5armGsG88JPhdiSpRfgUCaxQUJwAKCRA8JPhdiSpR
-fjR+AQCeIXJCWW1x58Vof/KlMq1OD8+F0Z1sX8i1T+r7QaJMRwD/Th6aI75VLRDX
-MA4lAj8VNdsQ7+m/VVlTK9WvGFcB5wo=
-=DrDC
+iHUEARYKAB0WIQRp0OnYNpn5armGsG88JPhdiSpRfgUCaxXPHwAKCRA8JPhdiSpR
+fmwjAQCDodGNL0t5CWbokLlaMGCjk6qDp1VM0EDYnBMFAsIbPAD/cZtKv0ypr/NF
+wxy7UvqPAByv8DKAyS4HlJZQK+hseQs=
+=cXqr
 -----END PGP SIGNATURE-----
