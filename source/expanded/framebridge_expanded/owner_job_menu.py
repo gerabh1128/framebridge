@@ -41,7 +41,8 @@ def detail_text(r):
     code=r.get("exit_code")
     state=r.get("state")
     exit_label=("N/A" if state in ("not_started","expired_before_start") else "-" if state in ("queued","running","in_flight") else str(code) if state=="completed" and code is not None else "Unconfirmed")
-    values=[("Job",r["id"]),("State",st),("Exit",exit_label),
+    values=[("Node",data.safe_text(r.get("node_label")) or "Unverified"),
+            ("Location",r.get("location_kind","unconfirmed")),("Job",r["id"]),("State",st),("Exit",exit_label),
             ("Recorded duration",duration(r)),("Created",clock(r.get("created"))),
             ("Claimed",clock(r.get("started"))),("Finished",clock(r.get("finished"))),
             ("Capture",r.get("capture_status") or "Unconfirmed"),
@@ -54,6 +55,17 @@ def detail_text(r):
         values.append(("Historical cancellation request","Recorded; outcome not established by the request"))
     if r.get("error"):values.append(("Receipt",r["error"]))
     if state=="outcome_unknown":
+        reservation=r.get("resource_reservation")
+        if reservation=="released_after_review":
+            values.append(("Recovery","Owner review released reservation; original outcome remains unknown. Do not replay."))
+        else:
+            values.append(("Recovery","Reservation held or unverified. Automatic recovery only accepts verified original receipts. Owner review required if unavailable."))
+        diagnosis=r.get("recovery",{})
+        if diagnosis.get("receipt_evidence"):
+            values.append(("Original evidence",data.safe_text(diagnosis["receipt_evidence"])))
+        if diagnosis.get("historical_command_sha256_verified") is True:
+            values.append(("Matching historical command",data.safe_text(diagnosis.get("historical_command_match_job_id"))))
+            values.append(("Evidence limitation","Matching bytes are not proof of the original outcome or absence of effects."))
         values.append(("Caution","Outcome unconfirmed. Do not replay. Ask the authorized administrator to inspect independent evidence."))
     elif state=="completed" and code is not None and str(code)!="0":
         values.append(("Caution","Exit code alone does not establish the cause or external effects."))

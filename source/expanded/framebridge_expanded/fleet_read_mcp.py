@@ -1,6 +1,7 @@
 """Register the existing READ tools over the confirmed Expanded route."""
 from __future__ import annotations
 
+from . import admission_view
 from ._execution_receipt import execution_error, execution_receipt
 
 
@@ -36,6 +37,7 @@ def register_fleet_read_tools(mcp, discover_nodes, node_read):
                 {**{key: entry[key] for key in fields if key in entry},
                  "registered_label": entry.get("registered_label") or entry["alias"],
                  "hostname_verified": entry.get("hostname_verified", entry.get("transport") == "local") is True,
+                 "admission": admission_view.clean(entry.get("admission")) or admission_view.unknown(),
                  "online": entry.get("operational_transport_ready") is True,
                  "transport_ready": entry.get("operational_transport_ready") is True}
                 for entry in sorted(result["nodes"], key=lambda entry: entry["node_id"])

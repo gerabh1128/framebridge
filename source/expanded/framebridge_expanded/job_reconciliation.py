@@ -67,7 +67,7 @@ MATCH = """
     AND r.released_at>=j.deadline AND r.released_at>=j.started+j.timeout+8
     AND r.evidence_sha256=fb_text_sha256(r.evidence_json)
     AND length(r.backup_sha256)=64 AND length(r.decision_sha256)=64
-    AND fb_original_absent(j.id)=1
+    AND fb_review_evidence_current(j.id,j.digest,r.evidence_json)=1
 """
 HELD = f"""(j.state!='outcome_unknown' OR NOT EXISTS (
     SELECT 1 FROM {TABLE} AS r WHERE {MATCH}
@@ -117,6 +117,63 @@ def _original_absent(fbroot, job_id):
         return 0
 
 
+_PARTIAL_NAMES = {
+    "stderr.sha256", "stdout-tee.exit", "result.env", "start.before", "stdout.bin",
+    "stdout.sha256", "stderr-tee.exit", "stderr.bytes", "command.sha256",
+    "started.at", "dispatch.started", "timeout.seconds", "DONE", "stderr.bin",
+    "finished.at", "exit.code", "command.bash", "stdout.bytes",
+}
+
+def partial_fingerprint(path, digest):
+    """Accept only the narrow producer failure signature established offline."""
+    path=Path(path)
+    _directory(path, private=True)
+    if {f.name for f in path.iterdir()} != _PARTIAL_NAMES:
+        return None
+    data={k:_read_private(path/k, 1024*1024) for k in sorted(_PARTIAL_NAMES)}
+    files={"stdout","stderr"}
+    if not DIGEST.fullmatch(digest or "") or hashlib.sha256(data["command.bash"]).hexdigest()!=digest:
+        return None
+    if data["command.sha256"].strip()!=digest.encode():
+        return None
+    if any(data[k] for k in ("result.env","finished.at","DONE")):
+        return None
+    if any(data[k].strip()!=b"0" for k in ("exit.code","stdout-tee.exit","stderr-tee.exit")):
+        return None
+    if not data["started.at"] or not data["dispatch.started"]:
+        return None
+    for k in files:
+        b=data[k+".bin"]
+        if data[k+".bytes"].strip()!=str(len(b)).encode() or data[k+".sha256"].strip()!=hashlib.sha256(b).hexdigest().encode():
+            return None
+    return hashlib.sha256(json.dumps([(k,hashlib.sha256(v).hexdigest()) for k,v in data.items()],separators=(',',':')).encode()).hexdigest()
+
+def _review_evidence_current(fbroot,job_id,digest,evidence_json):
+    if not isinstance(job_id,str) or ID.fullmatch(job_id) is None:
+        return 0
+    try:
+        e=json.loads(evidence_json)
+        if e.get("schema")==1 and "partial_receipt_sha256" not in e:
+            return _original_absent(fbroot,job_id)
+        if e.get("schema")!=2 or e.get("job_id")!=job_id or e.get("command_sha256")!=digest:
+            return 0
+        want=e.get("partial_receipt_sha256")
+        if not isinstance(want,str) or not DIGEST.fullmatch(want):
+            return 0
+        _directory(fbroot,private=True)
+        found=[]
+        for root in _roots(fbroot):
+            jobs_dir=root/"jobs"
+            if not jobs_dir.exists() and not jobs_dir.is_symlink():
+                continue
+            _directory(jobs_dir,private=True)
+            item=jobs_dir/job_id
+            if item.exists() or item.is_symlink():
+                found.append(item)
+        return int(len(found)==1 and partial_fingerprint(found[0],digest)==want)
+    except (OSError,RuntimeError,ValueError,TypeError,AttributeError):
+        return 0
+
 def install_sql_guards(db, fbroot):
     # These functions validate a durable decision in the same transaction
     # that claims work. Filesystem observations are deliberately not marked
@@ -126,6 +183,8 @@ def install_sql_guards(db, fbroot):
     db.create_function("fb_owner_uid", 0, os.getuid, deterministic=True)
     db.create_function("fb_original_absent", 1,
                        lambda job_id: _original_absent(Path(fbroot), job_id))
+    db.create_function("fb_review_evidence_current", 3,
+                       lambda job_id,digest,evidence: _review_evidence_current(Path(fbroot),job_id,digest,evidence))
 
 
 def released(db, job_id):
@@ -229,7 +288,8 @@ def _safe_marker(path):
     return True
 
 
-def _check_original_evidence(roots, job_id):
+def _check_original_evidence(roots, job_id, *, partial=None, digest=None):
+    found=0
     # This first maintenance operation only supports the missing-directory
     # case. A present original receipt, or any unfinished engine directory,
     # requires a different investigation. Never remove or fabricate markers.
@@ -240,12 +300,17 @@ def _check_original_evidence(roots, job_id):
         _directory(jobs_dir, private=True)
         for entry in jobs_dir.iterdir():
             _directory(entry, private=True)
-            need(entry.name != job_id,
-                 "RECOVERY_ORIGINAL_EVIDENCE_PRESENT")
+            if entry.name == job_id:
+                need(partial is not None, "RECOVERY_ORIGINAL_EVIDENCE_PRESENT")
+                found+=1
+                need(partial_fingerprint(entry,digest)==partial, "RECOVERY_PARTIAL_RECEIPT_MISMATCH")
+                continue
             need((_safe_marker(entry / "DONE") and
                   _safe_marker(entry / "result.env")) or
                  _safe_marker(entry / "dispatch.cancelled"),
                  "RECOVERY_OTHER_UNRESOLVED_ENGINE_JOB")
+    if partial is not None:
+        need(found==1,"RECOVERY_PARTIAL_RECEIPT_MISMATCH")
 
 
 def _sync_dir(path):
@@ -288,6 +353,10 @@ def _evidence(path, job_id, request, digest):
         "reviewed_external_effects": True, "no_pending_effects": True,
         "accept_unknown": True,
     }
+    if type(value) is dict and type(value.get("schema")) is int and value["schema"]==2:
+        partial=value.get("partial_receipt_sha256")
+        need(isinstance(partial,str) and DIGEST.fullmatch(partial), "RECOVERY_PARTIAL_RECEIPT_DIGEST_INVALID")
+        expected.update(schema=2,partial_receipt_sha256=partial)
     need(type(value) is dict and set(value) == set(expected) | {"review_reference"},
          "RECOVERY_EVIDENCE_SCHEMA_INVALID")
     for key, expected_value in expected.items():
@@ -351,7 +420,7 @@ def reconcile_offline(profile, *, job_id, request, digest, evidence_path, confir
                 locks.append(stack.enter_context(_offline_lock(root / name, create=True)))
         _check_lock_identities(locks)
         database_identity = (dbpath.stat().st_dev, dbpath.stat().st_ino)
-        _check_original_evidence(roots, job_id)
+        _check_original_evidence(roots, job_id, partial=value.get("partial_receipt_sha256"),digest=digest)
         for name in ("-wal", "-shm", "-journal"):
             path = Path(str(dbpath) + name)
             if path.exists() or path.is_symlink():
@@ -397,7 +466,7 @@ def reconcile_offline(profile, *, job_id, request, digest, evidence_path, confir
             _file_info(current_db)
             need((current_db.st_dev, current_db.st_ino) == database_identity,
                  "RECOVERY_DATABASE_REPLACED")
-            _check_original_evidence(roots, job_id)
+            _check_original_evidence(roots, job_id, partial=value.get("partial_receipt_sha256"),digest=digest)
             need(_read_private(Path(evidence_path), 4096) == raw,
                  "RECOVERY_EVIDENCE_CHANGED")
             audit_root = queue / "reconciliation-evidence"

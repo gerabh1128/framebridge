@@ -1,6 +1,6 @@
 # FrameBridge — command guide
 
-Version: 0.3.9+fbterm.18 | Guide schema: 1
+Version: 0.3.9+fbterm.19 | Guide schema: 1
 
 This reference is generated from the shared CLI/MCP guide. Use the matching installed version.
 
@@ -343,6 +343,14 @@ fb console
 fb status console
 ~~~
 
+### Node identity in FBTERM history
+
+The local history labels each record with its owning profile. A new completed receipt can identify the observed execution hostname; old records are not assigned an invented hostname. Queued and expired jobs identify a target, active jobs identify a claim and unknown outcomes remain unconfirmed. On a central profile, the separate Fleet jobs dialog reads up to 100 recent jobs from one explicitly selected enrolled node. The remote view does not submit, cancel, edit or replay jobs or use the local job context menu. It is not a real-time fleet-wide view.
+
+~~~sh
+fb --json nodes jobs --target LOCAL
+~~~
+
 
 <a id="7-screens"></a>
 
@@ -435,6 +443,35 @@ The job context menu is informational only: inspect the exact job details, recor
 fb --json update status
 fb --state-dir /path/to/profile update prepare
 fb --state-dir /path/to/profile update resume
+~~~
+
+### Execution recovery health and blocking evidence
+
+Managed job observations distinguish a held unknown reservation from a reviewed unknown history entry. The last observed blocker may remain visible after a queued job expires. Automatic recovery accepts only a complete authentic original receipt whose job identity, command and both captured streams verify. The verification is bounded and never reruns a command. A missing receipt or matching historical command is not proof of outcome or absence of effects. Review unrecoverable work through the existing local interactive reconciliation procedure. Recovery health does not authorize maintenance or release an unknown reservation.
+
+~~~sh
+fb --json update status
+fb recovery reconcile --help
+~~~
+
+### Independent owner-enabled autonomy
+
+An optional local owner timer samples the managed profile outside FBEXEC, including its job ledger and authenticated adapter health. Central profiles sample enrolled broker contacts and one bounded authenticated read-only job-health query per interval. Older nodes may not support this summary. A stale contact does not prove a remote failure. Persistent incidents are recorded locally and reported once per active incident to the user journal, with a best-effort local desktop notification if its existing notification service is available. An already failed service may receive a bounded start request only with verified quiescence, no held reservations, unchanged unit identity, no maintenance or owner stop, and verified TTY cleanup. The supervisor never stops a live service, replays a job, releases an unknown reservation, resets failure gates, changes connection intent, or edits network settings. A start request is not success until later health observation. Disable the timer before rollback.
+
+~~~sh
+fb --state-dir /path/to/profile autonomy status
+fb --state-dir /path/to/profile autonomy enable
+fb --state-dir /path/to/profile autonomy disable
+~~~
+
+### Automatic remote job activity
+
+FBTERM shows the local host only in its header. Remote job metadata appears in the same window, with a verified running or completed hostname when available. Dispatch and stale observations are not proof of execution. The central owner explicitly selects enrolled observer UUIDs; the authenticated feed shares only minimal job metadata, never scripts, output or credentials. Remote rows cannot invoke local job actions. The feed is bounded and recent, not a replacement for the durable node histories.
+
+~~~sh
+fb --state-dir /path/to/central fleet-activity status
+fb --state-dir /path/to/central fleet-activity enable --observer ENROLLED_NODE_UUID
+fb --state-dir /path/to/central fleet-activity disable
 ~~~
 
 

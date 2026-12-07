@@ -138,10 +138,15 @@ def main():
             clear = self.local is not None and not self.local.get("other") and not any(
                 self.local["counts"].get(s, 0) for s in ("queued", "running", "in_flight", "outcome_unknown"))
             state, txt = data.activity_indicator(self.status, self.local)
-            gate=self.update_state
-            if gate and gate["admission_paused"]:
+            gate = self.update_state
+            from . import admission_view
+            adm = admission_view.clean(gate.get("admission") if gate else None) or admission_view.unknown()
+            txt += " | " + admission_view.label(adm)
+            if gate and gate["admission_paused"] and state != "busy":
+                state = "attention"
+            if gate and adm["state"] == "paused":
+                txt += f" | Blocking jobs: {gate['blocking_count']}"
                 txt += " | " + ("Queue drained" if gate["queue_drained"] else "Update preparation")
-                if state != "busy":state="attention"
             self.menu_status.set_label((self.p.name if self.p else ">framebridge_") + " | " + (self.error or txt))
             self.prepare_item.set_sensitive(usable and managed and gate is not None and not gate["admission_paused"] and "update" not in self.pending)
             self.resume_item.set_sensitive(usable and gate is not None and gate["admission_paused"] and "update" not in self.pending)

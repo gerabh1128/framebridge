@@ -493,3 +493,27 @@ GUIDE['diagnostics']['sections'].append({
     'body': 'The job context menu is informational only: inspect the exact job details, recorded claim-to-finish duration and verified output, or copy the job ID. It does not submit, edit, cancel or request a review. Ask the authorized administrator in the conversation to investigate. Existing feedback and cancellation records and execution safeguards are preserved. Never replay an unknown result. Prepare APT update from the tray or explicit local owner command: new managed EXEC admissions pause, existing jobs may finish. Unknown results keep the queue from being reported drained. The owner must review other profiles, external effects, TTY/CUA, stop the relevant services, verify backups and run APT in the normal OS interface, not in FBEXEC. Resume admission after package verification. This does not automatically stop services or launch the package manager.',
     'commands': ['fb --json update status','fb --state-dir /path/to/profile update prepare','fb --state-dir /path/to/profile update resume'],
 })
+
+
+GUIDE['diagnostics']['sections'].append({
+    'heading': 'Execution recovery health and blocking evidence',
+    'body': 'Managed job observations distinguish a held unknown reservation from a reviewed unknown history entry. The last observed blocker may remain visible after a queued job expires. Automatic recovery accepts only a complete authentic original receipt whose job identity, command and both captured streams verify. The verification is bounded and never reruns a command. A missing receipt or matching historical command is not proof of outcome or absence of effects. Review unrecoverable work through the existing local interactive reconciliation procedure. Recovery health does not authorize maintenance or release an unknown reservation.',
+    'commands': ['fb --json update status', 'fb recovery reconcile --help'],
+})
+GUIDE['terminals']['sections'].append({
+    'heading': 'Node identity in FBTERM history',
+    'body': 'The local history labels each record with its owning profile. A new completed receipt can identify the observed execution hostname; old records are not assigned an invented hostname. Queued and expired jobs identify a target, active jobs identify a claim and unknown outcomes remain unconfirmed. On a central profile, the separate Fleet jobs dialog reads up to 100 recent jobs from one explicitly selected enrolled node. The remote view does not submit, cancel, edit or replay jobs or use the local job context menu. It is not a real-time fleet-wide view.',
+    'commands': ['fb --json nodes jobs --target LOCAL'],
+})
+
+GUIDE['diagnostics']['sections'].append({
+    'heading': 'Independent owner-enabled autonomy',
+    'body': 'An optional local owner timer samples the managed profile outside FBEXEC, including its job ledger and authenticated adapter health. Central profiles sample enrolled broker contacts and one bounded authenticated read-only job-health query per interval. Older nodes may not support this summary. A stale contact does not prove a remote failure. Persistent incidents are recorded locally and reported once per active incident to the user journal, with a best-effort local desktop notification if its existing notification service is available. An already failed service may receive a bounded start request only with verified quiescence, no held reservations, unchanged unit identity, no maintenance or owner stop, and verified TTY cleanup. The supervisor never stops a live service, replays a job, releases an unknown reservation, resets failure gates, changes connection intent, or edits network settings. A start request is not success until later health observation. Disable the timer before rollback.',
+    'commands': ['fb --state-dir /path/to/profile autonomy status','fb --state-dir /path/to/profile autonomy enable','fb --state-dir /path/to/profile autonomy disable'],
+})
+
+GUIDE['diagnostics']['sections'].append({
+    'heading': 'Automatic remote job activity',
+    'body': 'FBTERM shows the local host only in its header. Remote job metadata appears in the same window, with a verified running or completed hostname when available. Dispatch and stale observations are not proof of execution. The central owner explicitly selects enrolled observer UUIDs; the authenticated feed shares only minimal job metadata, never scripts, output or credentials. Remote rows cannot invoke local job actions. The feed is bounded and recent, not a replacement for the durable node histories.',
+    'commands': ['fb --state-dir /path/to/central fleet-activity status','fb --state-dir /path/to/central fleet-activity enable --observer ENROLLED_NODE_UUID','fb --state-dir /path/to/central fleet-activity disable'],
+})

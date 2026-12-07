@@ -25,8 +25,8 @@ class ActivityDataTests(unittest.TestCase):
         self.db.parent.mkdir(parents=True,mode=0o700)
         c=sqlite3.connect(self.db)
         try:
-            c.execute("create table jobs(id text,state text,created real,started real,finished real,result text,script text)")
-            c.executemany("insert into jobs values (?,?,?,?,?,?,?)",[
+            c.execute("create table jobs(id text,state text,created real,started real,finished real,result text,script text,digest text,slot integer)")
+            c.executemany("insert into jobs(id,state,created,started,finished,result,script) values (?,?,?,?,?,?,?)",[
                 ("queued-job","queued",10,None,None,None,"PRIVATE_TEST_COMMAND"),
                 ("active-job","in_flight",20,21,None,None,"PRIVATE_TEST_COMMAND"),
                 ("unknown-job","outcome_unknown",30,31,None,None,"PRIVATE_TEST_COMMAND"),
@@ -88,17 +88,15 @@ class ActivityDataTests(unittest.TestCase):
             with self.assertRaises(a.ObservationError):a.job_output(self.p,"../bad")
         q.assert_not_called()
 
-    def test_no_remote_administration_surface_in_desktop_modules(self):
+    def test_no_mutating_remote_administration_surface_in_desktop_modules(self):
         from framebridge_expanded import activity_ui
-        for name in ("Central","inventory","selected_node_jobs","remote_jobs"):
+        for name in ("remote_execute", "remote_restart", "remote_enroll", "remote_cancel"):
             self.assertFalse(hasattr(a,name))
-        text=Path(activity_ui.__file__).read_text()
-        for name in ("connect_dialog","refresh_inventory","refresh_remote","Visores de los nodos",
-                     "Conectar a central","Solicitar inscripción","nodes","--target"):
-            self.assertNotIn(name,text)
-        data_text=Path(a.__file__).read_text()
-        self.assertNotIn('["ssh"',data_text)
-        self.assertNotIn("StrictHostKeyChecking",data_text)
+            self.assertFalse(hasattr(activity_ui,name))
+        for module in (a, activity_ui):
+            text = Path(module.__file__).read_text()
+            for forbidden in ('["ssh"', 'StrictHostKeyChecking', 'admin-exec', 'Solicitar inscripción'):
+                self.assertNotIn(forbidden,text)
 
     def test_restart_refuses_active_and_uncertain_work(self):
         with mock.patch.object(a,"local_status",return_value={"managed":True}),mock.patch.object(a,"query") as q:

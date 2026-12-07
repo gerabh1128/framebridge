@@ -250,12 +250,27 @@ class OfflineReconciliation(unittest.TestCase):
 
     def test_original_automatic_recovery_still_works_without_review(self):
         with self.queue(recover=lambda row: {"ok": True, "execution_state": "completed",
-                                             "exit_code": "0"}) as q:
+                                             "exit_code": "0", "job_id": row["id"],
+                                             "command_sha256": row["digest"]}) as q:
             deadline = time.monotonic() + 5
             while q.status("uncertain")["execution_state"] != "completed":
                 self.assertLess(time.monotonic(), deadline)
                 time.sleep(.01)
             self.assertEqual(self.count_decisions(), 0)
+            self.assertEqual(self.calls, ["uncertain"])
+
+    def test_auto_recovery_refuses_receipt_for_different_digest(self):
+        observed = []
+        def recover(row):
+            observed.append(row["id"])
+            return {"ok": True, "job_id": row["id"], "execution_state": "completed",
+                    "command_sha256": "0" * 64, "exit_code": "0"}
+        with self.queue(recover=recover) as q:
+            deadline = time.monotonic() + 5
+            while not observed:
+                self.assertLess(time.monotonic(), deadline)
+                time.sleep(.01)
+            self.assertEqual(q.status("uncertain")["execution_state"], "outcome_unknown")
             self.assertEqual(self.calls, ["uncertain"])
 
     def test_reappearing_original_evidence_reholds_reservation(self):

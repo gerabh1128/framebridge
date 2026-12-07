@@ -106,7 +106,7 @@ def is_job_control(request):
     body = request.get("payload")
     return (isinstance(body, dict) and body.get("request_type") == "fbterm_jobs_v2"
             and body.get("script") == "# FrameBridge job protocol v2"
-            and body.get("job_action") in ("submit", "status", "list", "feedback_list", "feedback_ack"))
+            and body.get("job_action") in ("submit", "status", "list", "feedback_list", "feedback_ack", "health"))
 
 
 class _NodeHeartbeatStore:
@@ -165,6 +165,7 @@ class _NodeHeartbeatStore:
                 now = time.time()
                 start_by = item["expires_at"]
                 if now >= start_by:
+                    self.maintenance_gate.before_dispatch_end(rid)
                     receipt["state"] = "expired"
                     continue
                 receipt.update(state="dispatched", dispatched_at=now)
@@ -174,10 +175,14 @@ class _NodeHeartbeatStore:
                 if not hasattr(self, "_heartbeat_dispatched"):
                     self._heartbeat_dispatched = {}
                 self._heartbeat_dispatched.setdefault(node_id, {})[rid] = (start_by, active_until)
+                feed = getattr(self, "activity_feed", None)
+                if feed is not None:
+                    try:feed.dispatched(item)
+                    except Exception:pass  # Observation cannot change dispatch.
                 return item
         return None
 
-    def _put_result_locked(self, node_id, request_id, result):
+    def _put_result_locked(self, node_id, request_id, result, *, authenticated=False):
         receipt = self.control_results.get(request_id)
         if not receipt or receipt.get("node_id") != node_id or not isinstance(result, dict):
             return False
@@ -185,8 +190,24 @@ class _NodeHeartbeatStore:
             return receipt.get("result") == result
         if receipt.get("state") != "dispatched":
             return False
-        receipt.update(state="complete", result=result, completed_at=time.time())
+        observed_at = time.time()
+        if authenticated:
+            item = self.control_requests.get(request_id) or {}
+            p = item.get("payload") or {}
+            cua = p.get("cua") or {}
+            action = cua.get("action", "")
+            observed = dict(receipt, state="complete", request_id=request_id,
+                            job_id=p.get("job_id"), completed_at=observed_at, result=result)
+            self.maintenance_gate.settle(node_id, request_id, result,
+                authenticated_observation=(action, observed))
+        else:
+            self.maintenance_gate.settle(node_id, request_id, result)
+        receipt.update(state="complete", result=result, completed_at=observed_at)
         getattr(self, "_heartbeat_dispatched", {}).get(node_id, {}).pop(request_id, None)
+        feed = getattr(self, "activity_feed", None)
+        if feed is not None:
+            try:feed.result(node_id, request_id, result)
+            except Exception:pass  # Observation cannot reject an accepted receipt.
         return True
 
     def put_result(self, node_id, request_id, result):
@@ -196,7 +217,7 @@ class _NodeHeartbeatStore:
     def receive_node_result(self, node_id, request_id, result):
         """Settle an authenticated delivery without recreating a lost receipt."""
         with self.lock:
-            if self._put_result_locked(node_id, request_id, result):
+            if self._put_result_locked(node_id, request_id, result, authenticated=True):
                 self.node_last_seen[node_id] = time.time()
                 return {"ok": True}
             if (request_id not in self.control_results and request_id not in self.control_requests
@@ -216,6 +237,7 @@ class _NodeHeartbeatStore:
             if receipt["state"] == "pending":
                 item = self.control_requests[request_id]
                 if time.time() >= item["expires_at"]:
+                    self.maintenance_gate.before_dispatch_end(request_id)
                     receipt["state"] = "expired"
             return dict(receipt)
 
@@ -232,8 +254,10 @@ class _NodeHeartbeatStore:
             receipt = self.control_results[rid]
             if receipt["state"] == "pending":
                 if time.time() >= item["expires_at"]:
+                    self.maintenance_gate.before_dispatch_end(rid)
                     receipt["state"] = "expired"
                 elif cancel_pending:
+                    self.maintenance_gate.before_dispatch_end(rid)
                     receipt["state"] = "cancelled"
             return dict(receipt, request_id=rid, job_id=actual_job_id)
 
@@ -298,15 +322,28 @@ class _NodeHeartbeatStore:
                 self.node_last_seen[node_id] = shadow.node_last_seen[node_id]
         return True, {"ok": True, "request_id": rid, "busy": True}
 
+    def note_admission(self, node_id, value):
+        with self.lock:
+            if not hasattr(self, "_admission_reports"):
+                self._admission_reports = {}
+            reports = self._admission_reports
+            if node_id not in reports and len(reports) >= 1024:
+                oldest = min(reports, key=lambda key: reports[key][0])
+                del reports[oldest]
+            reports[node_id] = (time.monotonic(), value)
+
     def node_runtime_status(self, node_id):
+        from . import admission_view
         value = super().node_runtime_status(node_id)
         if value is None:
             return None
         with self.lock:
             active = self._active_node_requests(str(node_id), time.time())
+            report = getattr(self, "_admission_reports", {}).get(str(node_id))
         fresh = value.get("ready") is True
         busy = bool(active)
         return dict(value, heartbeat_fresh=fresh, busy=busy,
+                    admission=admission_view.fresh(report) if fresh else admission_view.unknown(),
                     active_request_count=len(active),
                     activity_state=("busy" if fresh and busy else "idle" if fresh
                                     else "busy-heartbeat-stale" if busy else "offline"))
@@ -314,6 +351,9 @@ class _NodeHeartbeatStore:
 
 def _node_message_response(store, path, body):
     """Keep each authenticated wire operation bound to its endpoint."""
+    from framebridge_expanded import admission_view, fleet_activity
+    if path == fleet_activity.ENDPOINT:
+        return fleet_activity.message(store,body)
     if path == NODE_HEARTBEAT_PATH:
         ok, detail = store.accept_node_heartbeat(body)
         return (200, detail) if ok else (403, {"ok": False, "error": detail})
@@ -340,13 +380,23 @@ def _node_message_response(store, path, body):
     if not ok:
         return 403, {"ok": False, "error": detail}
     if poll:
-        if payload and (set(payload) != {"jobs_only"} or payload["jobs_only"] is not True):
+        jobs_only = set(payload) == {"jobs_only"} and payload["jobs_only"] is True
+        if set(payload) == {"admission"}:
+            observation = admission_view.clean(payload["admission"])
+            if observation is None:
+                return 400, {"ok": False, "error": "node_poll_payload_invalid"}
+            store.note_admission(body["node_id"], observation)
+        elif payload and not jobs_only:
             return 400, {"ok": False, "error": "node_poll_payload_invalid"}
-        item = store.next_read(body["node_id"], jobs_only=True) if payload else store.next_read(body["node_id"])
+        item = (store.next_read(body["node_id"], jobs_only=True) if jobs_only
+                else store.next_read(body["node_id"]))
         if item and item.get("operation") == "admin.exec" and item["payload"].get("request_type","exec") in ("exec","fbterm_jobs_v2"):
             item = dict(item, payload=dict(item["payload"], origin_request_id=item["request_id"]))
-        return 200, {"ok": True, "request": item,
-                     "protocol_features": [NODE_HEARTBEAT_FEATURE, JOB_CONTROL_FEATURE]}
+        features=[NODE_HEARTBEAT_FEATURE, JOB_CONTROL_FEATURE, admission_view.FEATURE]
+        feed=getattr(store,"activity_feed",None)
+        if feed is not None and feed.enabled():
+            features.append(fleet_activity.FEATURE)
+        return 200, {"ok": True, "request": item, "protocol_features": features}
     response = store.receive_node_result(body["node_id"], request_id, result)
     return (200 if response["ok"] else 400), response
 
@@ -464,6 +514,14 @@ def post_json(url, value, *, state_dir=None, timeout=10, control=False):
     except BrokerError:
         raise
     except urllib.error.HTTPError as exc:
+        if (exc.code == 400 and urllib.parse.urlsplit(url).path == "/fbpair/v1/node/poll"
+                and isinstance(value, dict) and value.get("kind") == "node.poll"):
+            try:
+                error = json.loads(exc.read(4096))
+            except (ValueError, OSError):
+                error = None
+            if isinstance(error, dict) and error.get("error") == "node_poll_payload_invalid":
+                raise BrokerError("BROKER_NODE_POLL_PAYLOAD_INVALID") from None
         raise BrokerError("BROKER_HTTP_REJECTED_" + str(exc.code)) from None
     except Exception:
         raise BrokerError("BROKER_TRANSPORT_FAILED") from None
@@ -598,6 +656,8 @@ def request(node_id, capability, args, timeout_s=120):
         if not admin or str(exc) == "BROKER_HTTP_REJECTED_400":
             raise
         return _settle_admin_request(node_id, None, job_id)
+    if created.get("ok") is False and created.get("error") in ("BROKER_MAINTENANCE","BROKER_MAINTENANCE_STATE_UNAVAILABLE"):
+        raise BrokerRequestError(created["error"],request_id=None,execution_state="not_started")
     if created.get("ok") is not True:
         if admin and created.get("ok") is not False:
             return _settle_admin_request(node_id, None, job_id)
@@ -696,7 +756,7 @@ def _admin_payload(operation, payload):
     return value
 
 
-def make_server(host="127.0.0.1", port=20878, state_dir=None):
+def make_server(host="127.0.0.1", port=20878, state_dir=None, *, maintenance_gate=None):
     """Build without starting; tests and runtime own the server lifecycle."""
     from framebridge_expanded.config import broker_connect_host, broker_endpoint
 
@@ -727,6 +787,33 @@ def make_server(host="127.0.0.1", port=20878, state_dir=None):
                 with self.lock:
                     self.by_pair[pair_id]["receipt"] = dict(result)
             return result
+
+        def queue_read(self,node_id,capability,args):
+            node=self._paired_node(node_id)
+            if node is None:
+                return None,"node_not_paired"
+            capability=str(capability)
+            if capability not in original.READ_CAPS:
+                return None,"capability_not_allowed"
+            if not isinstance(args,dict):
+                return None,"args_not_object"
+            request_id="fbreq_"+original.secrets.token_urlsafe(18)
+            item={
+                "schema":1,
+                "request_id":request_id,
+                "node_id":str(node_id),
+                "capability":capability,
+                "args":args,
+                "created_at":time.time(),
+                "expires_at":time.time()+30,
+            }
+            with self.lock:
+                error=self.maintenance_gate.admit(item)
+                if error:return None,error
+                self.control_requests[request_id]=item
+                self.control_results[request_id]={"state":"pending","node_id":str(node_id)}
+                self.control_queue[str(node_id)].append(request_id)
+            return item,None
 
         def queue_admin(self, node_id, operation, payload, start_by=None):
             node = self._paired_node(node_id)
@@ -760,15 +847,27 @@ def make_server(host="127.0.0.1", port=20878, state_dir=None):
                         "operation": operation, "payload": value, "created_at": now,
                         "expires_at": expires_at}
                 pending = now < expires_at
+                if pending:
+                    error = self.maintenance_gate.admit(item)
+                    if error:
+                        return None, error
                 self._admin_requests_by_job[key] = rid
                 self.control_requests[rid] = item
                 self.control_results[rid] = {"state": "pending" if pending else "expired",
                                              "node_id": node_id}
                 if pending:
                     self.control_queue[node_id].append(rid)
+                feed=getattr(self,"activity_feed",None)
+                if feed is not None:
+                    try:feed.submitted(item)
+                    except Exception:pass
             return item, None
 
+    from framebridge_expanded import broker_window
     store = Store(discovery, public_base)
+    store.maintenance_gate = maintenance_gate if maintenance_gate is not None else broker_window.Gate.for_profile(state)
+    from framebridge_expanded import fleet_activity
+    store.activity_feed=fleet_activity.Feed(state,config.get("node_id"),config.get("name","central"))
     BaseHandler = original.make_handler(store, public_base)
 
     class Handler(BaseHandler):
@@ -797,7 +896,7 @@ def make_server(host="127.0.0.1", port=20878, state_dir=None):
                 except Exception:
                     self.send_json(500, {"ok": False, "error": "BROKER_INTERNAL_ERROR"})
                 return
-            if self.path in {"/fbpair/v1/node/poll", "/fbpair/v1/node/result", NODE_HEARTBEAT_PATH}:
+            if self.path in {"/fbpair/v1/node/poll", "/fbpair/v1/node/result", NODE_HEARTBEAT_PATH, fleet_activity.ENDPOINT}:
                 status, response = _node_message_response(store, self.path, self.read_json() or {})
                 self.send_json(status, response)
                 return
@@ -860,10 +959,15 @@ def make_server(host="127.0.0.1", port=20878, state_dir=None):
                                   "busy": status.get("busy") is True,
                                   "heartbeat_fresh": status.get("heartbeat_fresh") is True,
                                   "last_seen_age_seconds": status.get("last_seen_age_seconds"),
-                                  "activity_state": status.get("activity_state", "offline")})
+                                  "activity_state": status.get("activity_state", "offline"),
+                                  "admission": status.get("admission")})
                 self.send_json(200, {"ok": True, "nodes": nodes})
             elif route == "node-status":
                 self.send_json(200, store.node_runtime_status(str(body.get("node_id", ""))))
+            elif route == "fleet-activity":
+                if body:
+                    raise BrokerError("FLEET_ACTIVITY_REQUEST_INVALID")
+                self.send_json(200,store.activity_feed.snapshot(config.get("node_id"),store._discovery_records()))
             elif route == "revoke":
                 node_id = body.get("node_id")
                 records = store._discovery_records()
@@ -890,6 +994,9 @@ def make_server(host="127.0.0.1", port=20878, state_dir=None):
                     operation = "admin.exec" if route == "admin-exec" else "admin.cua"
                     item, error = store.queue_admin(node_id, operation, body.get("payload"),
                                                     body.get("start_by"))
+                if error in (broker_window.PAUSED, broker_window.UNAVAILABLE):
+                    self.send_json(200, {"ok":False,"error":error,"execution_state":"not_started"})
+                    return
                 if error:
                     raise BrokerError(str(error))
                 self.send_json(200, {"ok": True, "request_id": item["request_id"]})

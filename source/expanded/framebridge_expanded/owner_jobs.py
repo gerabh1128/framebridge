@@ -118,6 +118,18 @@ def details(p,job):
     for k in ("exit_code","capture_status","owner_cancel_signal_sent","owner_cancel_before_exec","error"):
         v=receipt.get(k)
         if type(v) in (str,int,bool) and len(str(v))<=120:r[k]=data.safe_text(v) if isinstance(v,str) else v
+    r.update(data.location_fields(p.name,p.node_id,dict(r,executed_hostname=receipt.get("executed_hostname"))))
+    if r["state"]=="outcome_unknown":
+        from . import job_reconciliation as reconciliation
+        dbpath=data._database(p)
+        with closing(sqlite3.connect(dbpath.as_uri()+"?mode=ro",uri=True,timeout=.5)) as c:
+            c.execute("PRAGMA query_only=ON")
+            exists=c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(reconciliation.TABLE,)).fetchone()
+            reconciliation.install_sql_guards(c,dbpath.parent.parent)
+            released=bool(exists and reconciliation.released(c,job))
+            r["resource_reservation"]="released_after_review" if released else "held"
+            from . import job_self_management
+            r["recovery"]=job_self_management.diagnosis(c,dbpath.parent.parent,r,released)
     r["cancellation_requested"]=is_requested(data._database(p).parent,job,r["digest"])
     return r
 

@@ -186,6 +186,7 @@ def local_config() -> dict[str, Any]:
 
 
 def _local_descriptor(config: dict[str, Any]) -> dict[str, Any]:
+    from . import admission_view
     bootstrap_original()
     from framebridge_linux_chatgpt.seed_capabilities import execute_capability
     _require(callable(execute_capability), "LOCAL_READ_PROVIDER_UNAVAILABLE")
@@ -196,6 +197,7 @@ def _local_descriptor(config: dict[str, Any]) -> dict[str, Any]:
         "target": config["name"], "transport_target": "LOCAL",
         "capability_profile": "original-readonly",
         "source": "local", "operational_transport_ready": True,
+        "admission": admission_view.read_local(state_directory()),
     }
 
 
@@ -203,6 +205,7 @@ def _remote_descriptors(config: dict[str, Any]) -> list[dict[str, Any]]:
     if config["role"] != "central":
         return []
     from . import broker
+    from framebridge_expanded import admission_view
     items = broker.list_confirmed_nodes()
     _require(type(items) is list, "BROKER_NODE_LIST_INVALID")
     result = []
@@ -223,6 +226,8 @@ def _remote_descriptors(config: dict[str, Any]) -> list[dict[str, Any]]:
             "transport": "broker_outbound", "target": alias, "transport_target": alias,
             "capability_profile": "original-readonly",
             "source": "confirmed_pairing",
+            "admission": (admission_view.clean(item.get("admission")) or admission_view.unknown()
+                          if item.get("ready") is True else admission_view.unknown()),
             "operational_transport_ready": item.get("ready") is True,
             "operational_transport_busy": item.get("busy") is True,
             "heartbeat_fresh": item.get("heartbeat_fresh") is True,

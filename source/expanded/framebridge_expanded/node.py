@@ -17,7 +17,7 @@ import uuid
 import urllib.error
 from pathlib import Path
 
-from . import broker
+from . import admission_view, broker
 
 
 _LOG = logging.getLogger(__name__)
@@ -377,12 +377,30 @@ def _post_with_recovery(url, operation, payload, *, ctx, state, outbound, recove
             return result
 
 
+def _admission_poll_payload(state, features):
+    if type(features) is list and admission_view.FEATURE in features:
+        return {"admission": admission_view.read_local(state)}
+    return {}
+
+
+def _poll_admission(url, payload, **transport):
+    endpoint = url + "/fbpair/v1/node/poll"
+    try:
+        return _post_with_recovery(endpoint, "node.poll", payload, **transport)
+    except broker.BrokerError as exc:
+        # A downgraded broker can explicitly reject the bounded metadata before
+        # taking any job. Never substitute a new poll on an unknown outcome.
+        if not payload or str(exc) != "BROKER_NODE_POLL_PAYLOAD_INVALID":
+            raise
+        return _post_with_recovery(endpoint, "node.poll", {}, **transport)
+
+
 def _heartbeat_supported(poll):
     features = poll.get("protocol_features")
     return type(features) is list and _HEARTBEAT_FEATURE in features
 
 
-def _service_job_control(url, ctx, state, outbound):
+def _service_job_control(url, ctx, state, outbound, reporter=None):
     """One short, authenticated scheduler operation during a classic synchronous EXEC."""
     transport = dict(ctx=ctx, state=state, outbound=outbound)
     poll = _post_with_recovery(url + "/fbpair/v1/node/poll", "node.poll",
@@ -392,6 +410,8 @@ def _service_job_control(url, ctx, state, outbound):
         return
     if not broker.is_job_control(req):
         raise NodeError("JOB_CONTROL_ROUTE_MISMATCH")
+    if reporter is not None:
+        reporter.note(req)
     result = dispatch_request(req, state_dir=state)
     ack = _post_with_recovery(url + "/fbpair/v1/node/result", "node.result",
                               {"request_id": req["request_id"], "result": result},
@@ -400,7 +420,7 @@ def _service_job_control(url, ctx, state, outbound):
         raise NodeError("NODE_RESULT_REJECTED")
 
 
-def _dispatch_with_heartbeat(request, *, url, ctx, state, outbound, contact=None, job_control=False):
+def _dispatch_with_heartbeat(request, *, url, ctx, state, outbound, contact=None, job_control=False, reporter=None):
     """Execute the original command once while the signing thread reports liveness.
 
     The worker is the only dispatcher; it never signs envelopes or starts the
@@ -457,9 +477,14 @@ def _dispatch_with_heartbeat(request, *, url, ctx, state, outbound, contact=None
                 unavailable_reported = False
         if job_control and heartbeat_enabled and not finished.is_set():
             try:
-                _service_job_control(url, ctx, state, outbound)
+                if reporter is None:
+                    _service_job_control(url, ctx, state, outbound)
+                else:
+                    _service_job_control(url, ctx, state, outbound, reporter)
             except (NodeError, broker.BrokerError):
                 _LOG.warning("JOB_CONTROL_TEMPORARILY_UNAVAILABLE")
+        if reporter is not None and heartbeat_enabled and not finished.is_set():
+            reporter.exchange()
     # Event publication happens after the value/exception is appended; a join is
     # unnecessary and cannot prolong shutdown after a completed dispatcher.
     successful, value = outcome[0]
@@ -487,22 +512,29 @@ def _run_locked(state, config, ctx, identity, *, once=False):
         raise NodeError("RECOVERY_SUBMISSION_REVIEW_REQUIRED")
     outbound = _original("outbound_agent")
     contact = _BrokerContact(state, identity["node_id"])
+    from . import fleet_activity
+    reporter=fleet_activity.Reporter(state,identity["node_id"],url,ctx,outbound)
+    features = []
     while True:
-        poll = _post_with_recovery(url + "/fbpair/v1/node/poll", "node.poll", {},
-                                   ctx=ctx, state=state, outbound=outbound, recover=not once)
+        payload = _admission_poll_payload(state, features)
+        poll = _poll_admission(url, payload, ctx=ctx, state=state, outbound=outbound, recover=not once)
         if poll.get("ok") is not True:
             raise NodeError("NODE_POLL_REJECTED")
         supports_heartbeat = _heartbeat_supported(poll)
+        features=poll.get("protocol_features")
+        reporter.enabled=type(features) is list and fleet_activity.FEATURE in features
         contact.accepted("node.poll", heartbeat_v1=supports_heartbeat)
         req = poll.get("request")
         result = {"ok": True, "idle": True}
         if isinstance(req, dict):
+            reporter.note(req)
             if supports_heartbeat:
                 value = _dispatch_with_heartbeat(req, url=url, ctx=ctx,
                                                  state=state, outbound=outbound, contact=contact,
                                                  job_control=(not once and req.get("operation") == "admin.exec"
                                                               and not broker.is_job_control(req)
-                                                              and broker.JOB_CONTROL_FEATURE in poll["protocol_features"]))
+                                                              and broker.JOB_CONTROL_FEATURE in poll["protocol_features"]),
+                                                 **({"reporter":reporter} if reporter.enabled else {}))
             else:
                 # Compatibility with a frozen central: never invent another
                 # poll while executing or downgrade a signed request to shell.
@@ -521,6 +553,7 @@ def _run_locked(state, config, ctx, identity, *, once=False):
                 result["delivery_disposition"] = "orphaned"
             else:
                 contact.accepted("node.result", heartbeat_v1=supports_heartbeat)
+        reporter.exchange()
         if once:
             return result
         time.sleep(1)

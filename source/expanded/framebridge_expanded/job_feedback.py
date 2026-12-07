@@ -33,9 +33,16 @@ def _check_identity(job,digest,request):
     data.require(isinstance(request,str) and data.JOB_ID.fullmatch(request)
                  and request not in (".",".."), "FEEDBACK_REQUEST_ID_UNVERIFIED")
 
+def _read_published(path):
+    for attempt in range(5):
+        try:return owner._read(path,4096)
+        except data.ObservationError as exc:
+            if str(exc)!="JOB_EVIDENCE_UNSAFE" or attempt==4:raise
+            time.sleep(.015)
+
 def _read_record(directory, incident):
     data.require(isinstance(incident,str) and HASH.fullmatch(incident),"INVALID_INCIDENT_ID")
-    value = json.loads(owner._read(directory/(incident+".json"),4096))
+    value = json.loads(_read_published(directory/(incident+".json")))
     data.require(type(value) is dict and set(value)=={
         "schema","incident_id","job_id","command_sha256","request_id","job_state_at_request",
         "requested_at","source"} and value["schema"]==SCHEMA
@@ -49,7 +56,7 @@ def _read_record(directory, incident):
 
 def _ack(directory,record):
     try:
-        a=json.loads(owner._read(directory/(record["incident_id"]+".ack"),4096))
+        a=json.loads(_read_published(directory/(record["incident_id"]+".ack")))
     except FileNotFoundError:
         return None
     data.require(type(a) is dict and set(a)=={"schema","incident_id","command_sha256","acknowledged_at","source"}
@@ -67,6 +74,9 @@ def _publish(directory,filename,value):
     try:
         try:os.link(path,directory/filename,follow_symlinks=False)
         except FileExistsError:pass
+        # Drop the temporary hardlink before the directory fsync. A concurrent
+        # reader still requires nlink==1 and may retry the brief publication gap.
+        path.unlink(missing_ok=True)
         fd=os.open(directory,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
         try:os.fsync(fd)
         finally:os.close(fd)

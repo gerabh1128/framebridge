@@ -622,6 +622,11 @@ def build_parser():
     status.add_argument("scope", nargs="?", choices=("connection", "runtime", "boot", "console"))
     sub.add_parser("doctor", help="Diagnose prerequisites and problems; does not repair or connect.")
     sub.add_parser("health", help="Read one local profile's health, identity and prerequisites; no repair or connection.")
+    autonomy = sub.add_parser("autonomy", help="Inspect or explicitly enable independent safe profile supervision.")
+    autonomy.add_argument("autonomy_action", choices=("status","enable","disable"))
+    fleet_activity = sub.add_parser("fleet-activity", help="Read or explicitly authorize the minimal read-only fleet job feed.")
+    fleet_activity.add_argument("fleet_activity_action", choices=("status","enable","disable"))
+    fleet_activity.add_argument("--observer",action="append",default=[],metavar="ENROLLED_NODE_UUID")
     sub.add_parser("setup", help="Configure the local profile for its installed role without starting services.")
     installation = sub.add_parser("installation", help="Inspect or retry the package's initial LAN role detection.")
     installation_actions = installation.add_subparsers(dest="installation_action", required=True)
@@ -872,6 +877,46 @@ def _dispatch(parser, args):
             return _doctor_command(args, state)
         if args.command == "health":
             return _health_command(args, state)
+        if args.command == "fleet-activity":
+            module=_module("fleet_activity")
+            profile=_module("activity_data").profile_at(state)
+            if args.fleet_activity_action=="status":
+                value=module.view(profile)
+                if profile.role=="central":
+                    value=dict(value or {"ok":False,"enabled":False},
+                               observers=sorted(module.policy(profile.path,profile.node_id)))
+                _show(value or {"ok":False,"enabled":False,"state":"unavailable"})
+                return 0 if value and value.get("ok") else 1
+            if args.json or args.non_interactive or not sys.stdin.isatty() or not sys.stdout.isatty():
+                return _interaction_required("fb fleet-activity " + args.fleet_activity_action)
+            if not args.state_dir or profile.role!="central":
+                raise ValueError("Choose the exact central profile.")
+            enabled=args.fleet_activity_action=="enable"
+            if enabled and not args.observer or not enabled and args.observer:
+                raise ValueError("Enable requires one or more exact enrolled --observer UUID values; disable takes none.")
+            print("Share only minimal central-initiated and central-local job metadata with the specified enrolled nodes. No script or output is shared. No execution authority is added.")
+            print("Observers: "+(", ".join(args.observer) if enabled else "none"))
+            phrase="ENABLE FLEET ACTIVITY" if enabled else "DISABLE FLEET ACTIVITY"
+            if input("Type "+phrase+" to confirm: ")!=phrase:return 130
+            value=module.configure(profile,args.observer if enabled else [])
+            _show(value);return _result_code(value)
+        if args.command == "autonomy":
+            module = _module("autonomy")
+            if args.autonomy_action == "status":
+                value = module.status(state)
+            else:
+                if args.json or args.non_interactive or not sys.stdin.isatty() or not sys.stdout.isatty():
+                    return _interaction_required("fb autonomy " + args.autonomy_action)
+                if not args.state_dir:
+                    raise ValueError("Choose an explicit local profile with --state-dir.")
+                enabled = args.autonomy_action == "enable"
+                phrase = "ENABLE AUTONOMY" if enabled else "DISABLE AUTONOMY"
+                print("Independent supervision may start only a failed, verified quiescent managed service. It never replays jobs, resets limits or stops live services.")
+                if input("Type " + phrase + " to confirm: ") != phrase:
+                    return 130
+                value = module.configure(state, enabled)
+            _show(value)
+            return _result_code(value)
         if args.command == "service":
             return _service_command(args, state)
         if args.command == "connection":

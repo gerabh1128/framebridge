@@ -1,12 +1,12 @@
 {
   "product": "FrameBridge",
-  "version": "0.3.9+fbterm.18",
+  "version": "0.3.9+fbterm.19",
   "guide_schema": 1,
   "topics": {
     "start": {
       "ok": true,
       "product": "FrameBridge",
-      "version": "0.3.9+fbterm.18",
+      "version": "0.3.9+fbterm.19",
       "guide_schema": 1,
       "topic": "start",
       "title": "Start with FrameBridge",
@@ -63,12 +63,12 @@
       ],
       "read_only": true,
       "capabilities_verified": false,
-      "guide_sha256": "d8e0365c2d7b4175771fd17ad5cb1aeecffc1398103e5198ba33c6181d86e4b9"
+      "guide_sha256": "6817c75a4a0451159f1be14e36300d42e4db4352f942ee609b1034b2f6bcef02"
     },
     "commands": {
       "ok": true,
       "product": "FrameBridge",
-      "version": "0.3.9+fbterm.18",
+      "version": "0.3.9+fbterm.19",
       "guide_schema": 1,
       "topic": "commands",
       "title": "Command reference",
@@ -154,12 +154,12 @@
       ],
       "read_only": true,
       "capabilities_verified": false,
-      "guide_sha256": "4e6954a830bbb79773fe276a1b50b992b375d61a5e603b805f12f6b88eabfbf6"
+      "guide_sha256": "140d80131a51258ef2ff6e938b588466f497615b1dcda1b3d743e348b77e2e39"
     },
     "connection": {
       "ok": true,
       "product": "FrameBridge",
-      "version": "0.3.9+fbterm.18",
+      "version": "0.3.9+fbterm.19",
       "guide_schema": 1,
       "topic": "connection",
       "title": "Connect and disconnect ChatGPT",
@@ -208,12 +208,12 @@
       ],
       "read_only": true,
       "capabilities_verified": false,
-      "guide_sha256": "b84d635a02bebcf67e9caec7a61e9e2af883b35a94cf043a1bcc89c29e445219"
+      "guide_sha256": "f8fe4cba70c6897d7c7e4dc4b536f32beba3cfe983b7c8bf4c2adfed47fe3e86"
     },
     "lifecycle": {
       "ok": true,
       "product": "FrameBridge",
-      "version": "0.3.9+fbterm.18",
+      "version": "0.3.9+fbterm.19",
       "guide_schema": 1,
       "topic": "lifecycle",
       "title": "Services, connection intent and boot policy",
@@ -274,12 +274,12 @@
       ],
       "read_only": true,
       "capabilities_verified": false,
-      "guide_sha256": "2f9a79243d0229c594302b86d98c6c93d73fe3df1bfc0503fac60d1c097d536e"
+      "guide_sha256": "68aab9b5cfc921f75d061fe606a60f624b146dbab2b0c06d5e1d4b9f82111778"
     },
     "nodes": {
       "ok": true,
       "product": "FrameBridge",
-      "version": "0.3.9+fbterm.18",
+      "version": "0.3.9+fbterm.19",
       "guide_schema": 1,
       "topic": "nodes",
       "title": "Central and node operation",
@@ -348,12 +348,12 @@
       ],
       "read_only": true,
       "capabilities_verified": false,
-      "guide_sha256": "43cecc0e8ae2aed64f36bad2a1e00d3cf921469b228c896226e38891ce8b7953"
+      "guide_sha256": "8772c4aaf8ff5c889f79345ce94c2448638ee35bbdc7fa6a7f881d31c8ea39c7"
     },
     "terminals": {
       "ok": true,
       "product": "FrameBridge",
-      "version": "0.3.9+fbterm.18",
+      "version": "0.3.9+fbterm.19",
       "guide_schema": 1,
       "topic": "terminals",
       "title": "Persistent Bash terminals",
@@ -406,6 +406,13 @@
             "fb console",
             "fb status console"
           ]
+        },
+        {
+          "heading": "Node identity in FBTERM history",
+          "body": "The local history labels each record with its owning profile. A new completed receipt can identify the observed execution hostname; old records are not assigned an invented hostname. Queued and expired jobs identify a target, active jobs identify a claim and unknown outcomes remain unconfirmed. On a central profile, the separate Fleet jobs dialog reads up to 100 recent jobs from one explicitly selected enrolled node. The remote view does not submit, cancel, edit or replay jobs or use the local job context menu. It is not a real-time fleet-wide view.",
+          "commands": [
+            "fb --json nodes jobs --target LOCAL"
+          ]
         }
       ],
       "topics": [
@@ -422,12 +429,12 @@
       ],
       "read_only": true,
       "capabilities_verified": false,
-      "guide_sha256": "be4f1e46474650a1883d13089a2fe1e118f40aa4ca5081f99e31e088a2c9c4a5"
+      "guide_sha256": "9b6cc941bfc95263879cd0042ad724cf1ae35b94eea8c1ae9eff663e69eaa0c6"
     },
     "screens": {
       "ok": true,
       "product": "FrameBridge",
-      "version": "0.3.9+fbterm.18",
+      "version": "0.3.9+fbterm.19",
       "guide_schema": 1,
       "topic": "screens",
       "title": "Authentic screen observation and input",
@@ -477,12 +484,12 @@
       ],
       "read_only": true,
       "capabilities_verified": false,
-      "guide_sha256": "e58affccdbebcc05e602a2841e4e6779cd6c6d67878c96fa050010ab988b9762"
+      "guide_sha256": "1a3479b2a58179c5ea3addd4ae654918301ebf03d5d4b7669b5d42506f124fcc"
     },
     "diagnostics": {
       "ok": true,
       "product": "FrameBridge",
-      "version": "0.3.9+fbterm.18",
+      "version": "0.3.9+fbterm.19",
       "guide_schema": 1,
       "topic": "diagnostics",
       "title": "Status and diagnosis",
@@ -535,6 +542,32 @@
             "fb --state-dir /path/to/profile update prepare",
             "fb --state-dir /path/to/profile update resume"
           ]
+        },
+        {
+          "heading": "Execution recovery health and blocking evidence",
+          "body": "Managed job observations distinguish a held unknown reservation from a reviewed unknown history entry. The last observed blocker may remain visible after a queued job expires. Automatic recovery accepts only a complete authentic original receipt whose job identity, command and both captured streams verify. The verification is bounded and never reruns a command. A missing receipt or matching historical command is not proof of outcome or absence of effects. Review unrecoverable work through the existing local interactive reconciliation procedure. Recovery health does not authorize maintenance or release an unknown reservation.",
+          "commands": [
+            "fb --json update status",
+            "fb recovery reconcile --help"
+          ]
+        },
+        {
+          "heading": "Independent owner-enabled autonomy",
+          "body": "An optional local owner timer samples the managed profile outside FBEXEC, including its job ledger and authenticated adapter health. Central profiles sample enrolled broker contacts and one bounded authenticated read-only job-health query per interval. Older nodes may not support this summary. A stale contact does not prove a remote failure. Persistent incidents are recorded locally and reported once per active incident to the user journal, with a best-effort local desktop notification if its existing notification service is available. An already failed service may receive a bounded start request only with verified quiescence, no held reservations, unchanged unit identity, no maintenance or owner stop, and verified TTY cleanup. The supervisor never stops a live service, replays a job, releases an unknown reservation, resets failure gates, changes connection intent, or edits network settings. A start request is not success until later health observation. Disable the timer before rollback.",
+          "commands": [
+            "fb --state-dir /path/to/profile autonomy status",
+            "fb --state-dir /path/to/profile autonomy enable",
+            "fb --state-dir /path/to/profile autonomy disable"
+          ]
+        },
+        {
+          "heading": "Automatic remote job activity",
+          "body": "FBTERM shows the local host only in its header. Remote job metadata appears in the same window, with a verified running or completed hostname when available. Dispatch and stale observations are not proof of execution. The central owner explicitly selects enrolled observer UUIDs; the authenticated feed shares only minimal job metadata, never scripts, output or credentials. Remote rows cannot invoke local job actions. The feed is bounded and recent, not a replacement for the durable node histories.",
+          "commands": [
+            "fb --state-dir /path/to/central fleet-activity status",
+            "fb --state-dir /path/to/central fleet-activity enable --observer ENROLLED_NODE_UUID",
+            "fb --state-dir /path/to/central fleet-activity disable"
+          ]
         }
       ],
       "topics": [
@@ -551,12 +584,12 @@
       ],
       "read_only": true,
       "capabilities_verified": false,
-      "guide_sha256": "1929be9ad78c261185a1ea436dff3322ed784d3ffdeda2a8491685b78371cb3d"
+      "guide_sha256": "efcebd651cc506a16c9630b23f2cbf0574eed26bc2f7d24e18c01a2c8b6ae6eb"
     },
     "security": {
       "ok": true,
       "product": "FrameBridge",
-      "version": "0.3.9+fbterm.18",
+      "version": "0.3.9+fbterm.19",
       "guide_schema": 1,
       "topic": "security",
       "title": "Authorization, distribution and safe operation",
@@ -591,12 +624,12 @@
       ],
       "read_only": true,
       "capabilities_verified": false,
-      "guide_sha256": "815fc449c54f01ee60d92005e517ee3f0f5ba4cd4ff86ce7dd646767a305819a"
+      "guide_sha256": "4a38a8f764b5a201b9bf1a787754d13010088b0f583a05c516c7d9bc4c7e902a"
     },
     "compatibility": {
       "ok": true,
       "product": "FrameBridge",
-      "version": "0.3.9+fbterm.18",
+      "version": "0.3.9+fbterm.19",
       "guide_schema": 1,
       "topic": "compatibility",
       "title": "Compatibility with earlier commands",
@@ -639,8 +672,8 @@
       ],
       "read_only": true,
       "capabilities_verified": false,
-      "guide_sha256": "577ff34f6915cacc7bbd6f11a5952c52f7f888c5aa24aaee196cc5f58c9f6461"
+      "guide_sha256": "8e59949a46072cbec5a0dc537ae15f6211a0ee9e6364424db6f7c33fe362ae26"
     }
   },
-  "guide_sha256": "b95c8891013a185c5fe4de74c4d0f902cca1f7bba3b26a2439caa90dc00d3983"
+  "guide_sha256": "9acd1e7163ae1089656444ba1bc7aeb52feed5f77cea9283dfce807dfcdf7b5a"
 }

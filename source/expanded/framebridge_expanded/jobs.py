@@ -8,12 +8,13 @@ import logging
 import os
 import re
 import sqlite3
+import socket
 import threading
 import time
 from contextlib import closing
 from pathlib import Path
 
-from . import job_reconciliation as reconciliation, owner_jobs, update_control, job_feedback
+from . import job_reconciliation as reconciliation, owner_jobs, update_control, job_feedback, job_self_management
 
 ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}")
 RESOURCE = re.compile(r"(read|write):([A-Za-z0-9][A-Za-z0-9_.:/-]{0,95})")
@@ -64,6 +65,7 @@ class JobQueue:
             raise
         self.changed = threading.Condition()
         self.recover = recover
+        self.recovery_checks = {}
         self.feedback_root = feedback_root
         self.execute = execute
         self.slots = slots
@@ -84,9 +86,12 @@ class JobQueue:
             db.execute(reconciliation.SCHEMA)
             db.execute(update_control.SCHEMA)
             # A previous command may still have effects. Never redispatch its claim.
-            interrupted = db.execute("SELECT id,digest,request FROM jobs WHERE state='in_flight'").fetchall()
             db.execute("UPDATE jobs SET state='outcome_unknown', script=NULL WHERE state='in_flight'")
-        for row in interrupted:
+            # Re-observe already held unknown jobs as well as interrupted
+            # claims. The incident store deduplicates exact identity.
+            held = db.execute(f"""SELECT j.id,j.digest,j.request FROM jobs AS j
+                                  WHERE j.state='outcome_unknown' AND {reconciliation.HELD}""").fetchall()
+        for row in held:
             self.report_unknown(row)
         self.workers = [threading.Thread(target=self.work, daemon=True,
                         name=f"fbterm-jobs-{i}") for i in range(slots)]
@@ -152,7 +157,11 @@ class JobQueue:
                        request, script, state, created, deadline) VALUES(?,?,?,?,?,?,?,?,'queued',?,?)""",
                        (job, *identity, payload.get("origin_request_id") or job, script, now, deadline))
             self.changed.notify_all()
-            return self.waiting_receipt(db, db.execute(f"SELECT {META_COLUMNS} FROM jobs WHERE id=?", (job,)).fetchone())
+            response=self.waiting_receipt(db,db.execute(f"SELECT {META_COLUMNS} FROM jobs WHERE id=?",(job,)).fetchone())
+            if response.get("blocking_job_id"):
+                db.execute("UPDATE jobs SET blocker=? WHERE id=? AND state='queued'",
+                           (response["blocking_job_id"],job))
+            return response
 
     @staticmethod
     def receipt(row, *, private=False):
@@ -184,6 +193,9 @@ class JobQueue:
             result["resource_reservation"] = (
                 "released_after_review" if reconciliation.released(db, row["id"]) else "held")
             result["do_not_replay"] = True
+            result["recovery"] = job_self_management.diagnosis(db,self.root.parent,row,result["resource_reservation"] == "released_after_review")
+        if row["state"] == "expired_before_start" and row["blocker"]:
+            result["last_observed_blocking_job_id"] = row["blocker"]
         if row["state"] == "queued":
             active = db.execute(f"""SELECT j.id,j.resources,j.state FROM jobs AS j
                                 WHERE (j.state IN ('in_flight','outcome_unknown') AND {reconciliation.HELD})
@@ -194,6 +206,11 @@ class JobQueue:
             if not blocker and len(held) >= self.slots:
                 blocker = held[0]["id"]
             result["blocking_job_id"] = blocker
+            blocking = next((r for r in active if r["id"] == blocker), None)
+            if blocking is not None:
+                result["blocking_state"] = blocking["state"]
+                if blocking["state"] == "outcome_unknown":
+                    result["recovery"] = job_self_management.unknown_status(False)
             result["wait_reason"] = ("resource" if blocker and any(
                 r["id"] == blocker and conflict(result["resources"], json.loads(r["resources"])) for r in active)
                 else "capacity" if blocker else "dispatch")
@@ -212,6 +229,17 @@ class JobQueue:
                 rows = db.execute(f"SELECT {META_COLUMNS} FROM jobs AS j ORDER BY (state IN ('queued','in_flight','outcome_unknown') AND {reconciliation.HELD}) DESC, created DESC LIMIT 100")
             return [self.waiting_receipt(db, row) for row in rows]
 
+    def health_snapshot(self):
+        with closing(self.connect()) as db:
+            db.execute("BEGIN")
+            value = health_snapshot(db, self.root.parent)
+            db.rollback()
+            return value
+
+    def recovery_health(self):
+        with closing(self.connect()) as db:
+            return job_self_management.recovery_counts(db,self.root.parent)
+
     def wait(self, job):
         with self.changed:
             while True:
@@ -223,22 +251,40 @@ class JobQueue:
     def take(self):
         now = time.time()
         with closing(self.connect()) as db, db:
-            db.execute("""UPDATE jobs SET state='expired_before_start',finished=?,script=NULL,
-                       blocker=NULL WHERE state='queued' AND deadline<=?""", (now, now))
+            db.execute("""UPDATE jobs SET state='expired_before_start',finished=?,script=NULL
+                       WHERE state='queued' AND deadline<=?""", (now, now))
             reconciliation.invalidate_changed_decisions(db, now)
             rows = db.execute(f"""SELECT {META_COLUMNS} FROM jobs AS j
                               WHERE j.state IN ('queued','in_flight','outcome_unknown')
                               AND {reconciliation.HELD}
                               ORDER BY j.created,j.rowid""").fetchall()
             if self.recover:
+                unknown = {r["id"] for r in rows if r["state"] == "outcome_unknown"}
+                self.recovery_checks = {k:v for k,v in self.recovery_checks.items() if k in unknown}
                 for row in rows:
-                    if row["state"] == "outcome_unknown":
+                    if row["state"] != "outcome_unknown":
+                        continue
+                    tick = time.monotonic()
+                    if tick - self.recovery_checks.get(row["id"], -1000) < 3:
+                        continue
+                    self.recovery_checks[row["id"]] = tick
+                    try:
                         result = self.recover(row)
-                        if result:
-                            db.execute("UPDATE jobs SET state=?,result=?,finished=? WHERE id=?",
-                                       (result["execution_state"],json.dumps(result),now,row["id"]))
-                            self.changed.notify_all()
-                            return None
+                        if result and (result.get("job_id") != row["id"] or
+                                       result.get("command_sha256") != row["digest"] or
+                                       result.get("execution_state") not in ("completed","not_started") or
+                                       result.get("execution_state") == "not_started" and
+                                       result.get("owner_cancel_before_exec") is not True):
+                            result = None
+                    except Exception:
+                        # Fail closed, but do not kill the scheduler on receipt I/O.
+                        result = None
+                        logging.getLogger(__name__).warning("JOB_AUTORECOVERY_UNAVAILABLE")
+                    if result:
+                        db.execute("UPDATE jobs SET state=?,result=?,finished=? WHERE id=? AND state='outcome_unknown'",
+                                   (result["execution_state"],json.dumps(result),now,row["id"]))
+                        self.changed.notify_all()
+                        return None
             active = [r for r in rows if r["state"] != "queued"]
             occupied = {r["slot"] for r in active}
             earlier = [(r["id"], json.loads(r["resources"])) for r in active]
@@ -282,6 +328,8 @@ class JobQueue:
             try:
                 result = self.execute(row, slot)
                 state = result["execution_state"]
+                if state == "completed":
+                    result = dict(result,executed_hostname=socket.gethostname())
                 if state not in ("completed","not_started","expired_before_start","outcome_unknown"):
                     raise ValueError("INVALID_EXECUTION_RECEIPT")
             except Exception:
@@ -294,6 +342,17 @@ class JobQueue:
             if state == "outcome_unknown":
                 self.report_unknown(row)
 
+
+def health_snapshot(db, fbroot):
+    """Read-only health without scripts, output or job identities."""
+    health = job_self_management.recovery_counts(db, fbroot)
+    gate = db.execute("SELECT paused FROM owner_update_gate WHERE singleton=1").fetchone()
+    counts = dict(db.execute("SELECT state,count(*) FROM jobs GROUP BY state"))
+    known = {"queued","running","in_flight","outcome_unknown","completed","not_started","expired_before_start"}
+    return {"paused": bool(gate and gate[0]), "queued": counts.get("queued",0),
+            "running": counts.get("running",0)+counts.get("in_flight",0),
+            "held": health["held"], "reviewed": health["reviewed"], "unknown": health["unknown"],
+            "other": sum(n for k,n in counts.items() if k not in known)}
 
 WIRE_SCRIPT = "# FrameBridge job protocol v2"
 WIRE_TYPE = "fbterm_jobs_v2"
@@ -344,22 +403,8 @@ def install(adapter):
         return adapter.execute_original(req, exec_root=directory, worker_slot=slot)
 
     def recover(row):
-        job = lane(row["slot"]) / "jobs" / row["id"]
-        if not (job / "DONE").is_file():
-            return None
-        try:
-            with (job / "result.env").open("rb") as file:
-                data = file.read(8193)
-            if len(data) > 8192:
-                return None
-            fields = dict(line.split("=", 1) for line in data.decode("ascii").splitlines())
-        except (OSError, ValueError):
-            return None
-        fields["COMMAND_HASH_GATE"] = "PASS" if fields.get("COMMAND_SHA256") == row["digest"] else "FAIL"
-        result = adapter.decode_receipt(subprocess.CompletedProcess([], 0, json.dumps(fields)),
-                                        row["id"], row["digest"], job)
-        return result if (result["execution_state"] == "completed" or
-                          result["execution_state"] == "not_started" and result.get("owner_cancel_before_exec") is True) else None
+        # The receipt may predate the current hostname: never invent one.
+        return job_self_management.recover_verified(root,row,adapter.decode_receipt)
 
     queue = JobQueue(root / "queue-v2", execute,
                      int(os.environ.get("FRAMEBRIDGE_JOB_SLOTS", "2")), recover=recover, feedback_root=root)
@@ -395,11 +440,17 @@ def install(adapter):
                 except (OSError,ValueError,RuntimeError):
                     return {"ok":False,"job_protocol":2,"job_id":payload.get("subject_job_id"),
                             "error":"FEEDBACK_UNAVAILABLE_OR_IDENTITY_REJECTED"}
+            if action == "health":
+                if not isinstance(job, str) or not ID.fullmatch(job):
+                    return failure("INVALID_HEALTH_PROBE_ID", job)
+                return {"ok":True, "job_protocol":2, "job_action":"health",
+                        "probe_id":job, "health":queue.health_snapshot()}
             if action == "list":
                 session = payload.get("session_id", "")
                 if session and (not isinstance(session, str) or not ID.fullmatch(session)):
                     return failure("INVALID_JOB_SESSION", job)
-                return {"ok":True, "job_protocol":2, "jobs":queue.recent(session)}
+                return {"ok":True, "job_protocol":2, "jobs":queue.recent(session),
+                        "recovery_health":queue.recovery_health()}
             if action == "status":
                 subject = payload.get("subject_job_id")
                 if not isinstance(subject, str) or not adapter.JOB_RE.fullmatch(subject):

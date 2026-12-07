@@ -1192,7 +1192,8 @@ def worker(state):
     finally:
         if connected:
             connection_background.disconnect(state)
-        runtime.stop(state)
+        # Internal cleanup after failure is not an explicit owner stop.
+        runtime.stop(state, record_manual_intent=False)
         _worker_status(directory, terminal_worker_state or "stopped")
         os.close(lockfd)
         for sig, handler in old.items():

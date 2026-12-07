@@ -1,8 +1,9 @@
 """One minimal FBTERM window: read-only history and the Original tmux client.
 
-The history uses the local profile's bounded database observation. The lower
-terminal is a real VTE terminal running an explicit read-only tmux attachment.
-No shell, job submission, replay, remote target, or credential prompt.
+The local history omits the redundant host name. A bounded, authenticated
+fleet metadata strip shows remote activity automatically in the same window.
+The VTE terminal remains an explicit read-only local tmux attachment.
+No shell, remote command output, job submission, replay, or credential prompt.
 """
 from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
@@ -13,10 +14,10 @@ from pathlib import Path
 import socket
 import sys
 
-from . import __version__, activity_data as data
+from . import __version__, activity_data as data, admission_view
 
 TITLE = ">framebridge_"
-LABELS = {"queued": "Queued", "in_flight": "Running", "running": "Running",
+LABELS = {"queued": "Queued", "in_flight": "Starting", "running": "Running",
           "completed": "Completed", "not_started": "Not started",
           "expired_before_start": "Expired before start",
           "outcome_unknown": "Outcome unconfirmed", "unverified": "Unverified"}
@@ -51,12 +52,16 @@ def job_state(row):
         return "Cancelled before execution"
     if row.get("owner_cancel_signal_sent"):
         return "Cancel signal sent; command ended"
+    if row["state"]=="outcome_unknown":
+        reservation=row.get("resource_reservation")
+        if reservation=="held":return status+" (reservation held)"
+        if reservation=="released_after_review":return status+" (reviewed; released)"
     if row.get("capture_status") == "partial" and row["state"]=="completed":
         return status + " (partial capture)"
     return status
 
 
-def job_text(row):
+def job_text(row, remote=False):
     state = row["state"]
     code = row["exit_code"]
     if state in ("not_started", "expired_before_start"):
@@ -68,7 +73,15 @@ def job_text(row):
     else:
         value = code if code is not None else "Unconfirmed"
     from .owner_job_menu import duration
-    return "JOB: " + row["id"] + " | STATE: " + job_state(row) + " | DUR: " + duration(row) + " | EXIT: " + value
+    prefix=""
+    status=job_state(row)
+    if remote:
+        actual=data.safe_text(row.get("executed_hostname"),40) if state in ("running","completed") else ""
+        label=actual or data.safe_text(row.get("node_label"),40) or "Unverified"
+        prefix=label+" | "
+        if state=="completed" and not actual:
+            status += " (host unverified)"
+    return prefix+"JOB: "+row["id"]+" | STATE: "+status+" | DUR: "+duration(row)+" | EXIT: "+value
 
 
 def job_colour(row):
@@ -81,18 +94,25 @@ def job_colour(row):
     return "neutral"
 
 
-def history_text(rows):
-    return "\n".join(map(job_text, rows)) or "No recorded jobs."
+def history_text(rows, remote=False):
+    return "\n".join(job_text(row,remote=remote) for row in rows) or "No recorded jobs."
 
 
-def summary(result):
+def summary(result, *, include_admission=True):
     if result is None:
         return "Execution state not verified"
     c = result["counts"]
     running = c.get("running", 0) + c.get("in_flight", 0)
-    return (f"Running: {running} | Queued: {c.get('queued', 0)} | "
+    recovery=result.get("recovery_health")
+    recovery_label=(f" | Held: {recovery['held']} | Reviewed: {recovery['reviewed']}"
+                    if isinstance(recovery,dict) else "")
+    supervision = result.get("autonomy")
+    autonomy_label = (" | Autonomy: " + ("attention" if supervision.get("attention") else supervision.get("state","unverified"))
+                      if isinstance(supervision,dict) else "")
+    admission = admission_view.label(result.get("admission")) + " | " if include_admission else ""
+    return (admission + f"Active: {running} | Queued: {c.get('queued', 0)} | "
             f"Unconfirmed outcomes: {c.get('outcome_unknown', 0)} | "
-            f"Completed: {c.get('completed', 0)}" +
+            f"Completed: {c.get('completed', 0)}" + recovery_label + autonomy_label +
             (" | Other states: " + str(result["other"]) if result.get("other") else ""))
 
 
@@ -105,7 +125,11 @@ def create_window(profile, tmux, terminal_env, observe=None):
     from .viewer import SESSION
 
     if observe is None:
-        observe = lambda offset: data.local_jobs(profile, offset)
+        def observe(offset):
+            from . import fleet_activity
+            result=data.local_jobs(profile,offset)
+            result["fleet_activity"]=fleet_activity.view(profile)
+            return result
     css = Gtk.CssProvider()
     css.load_from_data(CSS)
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -122,12 +146,53 @@ def create_window(profile, tmux, terminal_env, observe=None):
     identity = Gtk.Label(xalign=0, label=f"FrameBridge Expanded | {data.safe_text(socket.gethostname())} | {__version__} | Profile ID: {profile_id(profile.path)}")
     identity.set_ellipsize(Pango.EllipsizeMode.END)
     header.pack_start(identity, False, False, 0)
+    admission_status = Gtk.Label(xalign=0, label="Admission unknown")
+    admission_status.set_ellipsize(Pango.EllipsizeMode.END)
+    header.pack_start(admission_status, False, False, 0)
     counts = Gtk.Label(xalign=0, label="Execution state not verified")
     counts.set_ellipsize(Pango.EllipsizeMode.END)
     header.pack_start(counts, False, False, 0)
     stamp = Gtk.Label(xalign=0, label="Read-only output | Right-click a job for actions | GPL-3.0-only | Copyleft")
     stamp.set_ellipsize(Pango.EllipsizeMode.END)
     header.pack_start(stamp, False, False, 0)
+    # Fleet activity belongs to this same window, even when local history is
+    # collapsed. Remote metadata is never fed to the local owner action menu.
+    fleet_caption=Gtk.Label(xalign=0,label="Remote jobs: observation unavailable")
+    fleet_caption.set_ellipsize(Pango.EllipsizeMode.END)
+    if profile.role in ("central","node"):
+        header.pack_start(fleet_caption,False,False,0)
+    fleet_view=Gtk.TextView()
+    fleet_view.get_style_context().add_class("history")
+    fleet_view.set_editable(False);fleet_view.set_cursor_visible(False)
+    fleet_view.set_monospace(True);fleet_view.set_wrap_mode(Gtk.WrapMode.NONE)
+    fleet_scroll=Gtk.ScrolledWindow()
+    fleet_scroll.set_policy(Gtk.PolicyType.AUTOMATIC,Gtk.PolicyType.AUTOMATIC)
+    fleet_scroll.set_overlay_scrolling(False)
+    fleet_scroll.set_size_request(-1,86)
+    fleet_scroll.add(fleet_view)
+    fleet_scroll.set_no_show_all(True)
+    if profile.role in ("central","node"):
+        root.pack_start(fleet_scroll,False,False,0)
+    fleet_buffer=fleet_view.get_buffer()
+    fleet_last=None
+    def apply_fleet(value):
+        nonlocal fleet_last
+        if profile.role not in ("central","node"):return
+        if not isinstance(value,dict) or value.get("ok") is not True or value.get("enabled") is not True:
+            fleet_caption.set_text("Remote jobs: not enabled" if isinstance(value,dict) and value.get("enabled") is False else "Remote jobs: observation unavailable")
+            fleet_scroll.hide();fleet_last=None;fleet_buffer.set_text("")
+            return
+        rows=value.get("rows",[])
+        active=sum(r["state"] in ("running","in_flight","queued") for r in rows)
+        suffix=" | limited" if value.get("limited") else ""
+        if not value.get("local_observed"):suffix+=" | central status unverified"
+        fleet_caption.set_text(f"Remote jobs: {active} active | {len(rows)} recent"+suffix)
+        text=history_text(rows,remote=True) if rows else ""
+        if text!=fleet_last:
+            fleet_buffer.set_text(text);fleet_last=text
+        if rows:
+            fleet_view.show();fleet_scroll.show()
+        else:fleet_scroll.hide()
     root.pack_start(Gtk.Separator(), False, False, 0)
     # The original terminal owns all available space by default.
     lower = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
@@ -182,16 +247,20 @@ def create_window(profile, tmux, terminal_env, observe=None):
             return False
         state["pending"] = False
         if result is None:
+            apply_fleet(None)
+            admission_status.set_text("Admission unknown")
             counts.set_text("Execution state not verified")
             stamp.set_text("Read-only output | Last observation unavailable | GPL-3.0-only | Copyleft")
             return False
+        apply_fleet(result.get("fleet_activity"))
+        admission_status.set_text(admission_view.label(result.get("admission")))
         c = result["counts"]
         active = c.get("running", 0) + c.get("in_flight", 0)
         # Retain the classic monochrome palette. Only exceptional states are
         # subtly distinguished; idle and successful work are not coloured green.
-        accent = "#c7b28d" if result.get("other") or c.get("outcome_unknown", 0) else "#ededed" if active else "#d0d0d0"
+        accent = "#c7b28d" if result.get("other") or result.get("recovery_health",{}).get("held",c.get("outcome_unknown",0)) else "#ededed" if active else "#d0d0d0"
         counts.set_markup('<span foreground="' + accent + '">' +
-                          GLib.markup_escape_text(summary(result)) + '</span>')
+                          GLib.markup_escape_text(summary(result, include_admission=False)) + '</span>')
         updated = datetime.fromtimestamp(result["updated"]).astimezone()
         stamp.set_text(f"Right-click a job for details | Updated {updated:%H:%M:%S %Z} | GPL-3.0-only | Copyleft")
         state["total"] = result["total"]
@@ -257,7 +326,7 @@ def create_window(profile, tmux, terminal_env, observe=None):
         if state["source"]:
             GLib.source_remove(state["source"])
         pool.shutdown(wait=False, cancel_futures=True)
-        Gtk.main_quit()
+        if Gtk.main_level()>0:Gtk.main_quit()
 
     def spawned(term, pid, error, *_):
         if error is not None:
@@ -277,7 +346,11 @@ def create_window(profile, tmux, terminal_env, observe=None):
     adjust.connect("value-changed", scroll_changed)
     window.show_all()
     expander.set_expanded(False)
+    state["admission_status"] = admission_status
     state["history_expander"] = expander
+    state["fleet_view"] = fleet_view
+    state["fleet_scroll"] = fleet_scroll
+    state["fleet_caption"] = fleet_caption
     argv = [*tmux, "attach-session", "-r", "-t", "=" + SESSION]
     terminal.spawn_async(Vte.PtyFlags.DEFAULT, None, argv,
                          [key + "=" + value for key, value in terminal_env.items()],
@@ -285,6 +358,53 @@ def create_window(profile, tmux, terminal_env, observe=None):
     refresh()
     state["source"] = GLib.timeout_add_seconds(3, refresh)
     return window, terminal, history, state
+
+
+def fleet_history_dialog(window, profile, Gtk, GLib):
+    """Owner-initiated, bounded, read-only remote observation in a separate view."""
+    d=Gtk.Dialog(title="Fleet jobs — read-only",transient_for=window,modal=True)
+    d.set_default_size(930,400);d.add_button("Close",Gtk.ResponseType.CLOSE)
+    content=d.get_content_area()
+    controls=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=8)
+    controls.set_border_width(8)
+    target=Gtk.Entry();target.set_placeholder_text("Enrolled node alias or node ID")
+    button=Gtk.Button(label="Read latest jobs")
+    controls.pack_start(target,True,True,0);controls.pack_start(button,False,False,0)
+    content.pack_start(controls,False,False,0)
+    note=Gtk.Label(xalign=0,label="Choose one enrolled remote node. No command is submitted.")
+    content.pack_start(note,False,False,4)
+    view=Gtk.TextView();view.set_editable(False);view.set_monospace(True)
+    view.set_wrap_mode(Gtk.WrapMode.NONE)
+    sc=Gtk.ScrolledWindow();sc.add(view);content.pack_start(sc,True,True,0)
+    executor=ThreadPoolExecutor(max_workers=1)
+    life={"closed":False,"busy":False}
+    def read(*_):
+        if life["closed"] or life["busy"]:return
+        alias=target.get_text().strip()
+        if not data.JOB_ID.fullmatch(alias) or alias=="LOCAL":
+            note.set_text("Enter an enrolled remote node alias or ID.");return
+        life["busy"]=True;button.set_sensitive(False);target.set_sensitive(False)
+        note.set_text("Reading authenticated node history…")
+        view.get_buffer().set_text("")
+        f=executor.submit(data.remote_jobs,profile,alias)
+        def complete():
+            if life["closed"]:return False
+            life["busy"]=False;button.set_sensitive(True);target.set_sensitive(True)
+            try:r=f.result()
+            except Exception:
+                note.set_text("Node history unavailable or unverified. No jobs changed.")
+                return False
+            note.set_text("Node "+r["node_label"]+" | Latest "+str(len(r["jobs"]))+
+                          " recorded jobs (maximum 100; no full fleet total)")
+            view.get_buffer().set_text(history_text(r["jobs"],remote=True))
+            return False
+        f.add_done_callback(lambda _:GLib.idle_add(complete))
+    button.connect("clicked",read)
+    target.connect("activate",read)
+    def close(*_):
+        life["closed"]=True;executor.shutdown(wait=False,cancel_futures=True)
+    d.connect("destroy",close)
+    d.show_all();d.run();d.destroy()
 
 def main():
     """Launched only by the existing local viewer supervisor."""

@@ -518,7 +518,7 @@ def start(state):
     result.update(ok=False, error=result["error"] or "Startup failed. Check this profile's logs.")
     return result
 
-def stop(state, *, preserve_connection=False):
+def stop(state, *, preserve_connection=False, record_manual_intent=True):
     state = state_path(state)
     load_config(state)
     from .connection_background import disconnect, status as connection_status
@@ -539,7 +539,8 @@ def stop(state, *, preserve_connection=False):
     # their termination to cover a terminal opened during the stop operation.
     verify_tty_stop()
     from .autostart import mark_manual_stop
-    mark_manual_stop(state)
+    if record_manual_intent:
+        mark_manual_stop(state)
     rec = _read(state / "manager.json")
     _terminate(None, rec)
     children = _read(state / "manager-children.json").get("processes", [])
