@@ -5,27 +5,27 @@ Acquire-By-Hash: yes
 Architectures: amd64
 Codename: stable
 Components: main
-Date: Sun, 06 Dec 2026 20:31:20 +0000
-Valid-Until: Sun, 20 Dec 2026 20:31:20 +0000
+Date: Tue, 08 Dec 2026 04:06:37 GMT
+Valid-Until: Tue, 22 Dec 2026 04:06:37 GMT
 Label: FrameBridge
 Origin: FrameBridge
 Suite: stable
 MD5Sum:
- 2eb765d4fccd105f11592ccdc9f8e523             1864 main/binary-amd64/Packages
- 6176303f0caed0c2de8b47666768a3e8             1141 main/binary-amd64/Packages.gz
+ 30b20d30b2dabae9c78599459a7fb017             1864 main/binary-amd64/Packages
+ f2ea5c8f5d467ad632112c9f67cef572             1140 main/binary-amd64/Packages.gz
 SHA1:
- 63a54a69371339d650f3272a5dfd5bd5da66a28e             1864 main/binary-amd64/Packages
- e9abaabd9ff783c6ba8d1f1d1f9d964d0b14b009             1141 main/binary-amd64/Packages.gz
+ fa467c1087ae2ec6aac0955de7a7d8bd39ae5d24             1864 main/binary-amd64/Packages
+ b23a61c7723028b7bcc0a09c80e4652542576623             1140 main/binary-amd64/Packages.gz
 SHA256:
- c365fc7a6f0f6675432d72c395ee84e2e476f4953292b0d5c992c4f1e0fbcabf             1864 main/binary-amd64/Packages
- f7ba5a08253b68e7691388200fb588542afc82534799976e98659922eb28d9d9             1141 main/binary-amd64/Packages.gz
+ 96cce2163f12e25f625f679b5901b886c78d3b456813d2a906f6b47f6be1a4e9             1864 main/binary-amd64/Packages
+ 167b6a44cec1cdd65a7f3f1c86e6145b0d7e7bdc04be2ec8bbba277698e0ca38             1140 main/binary-amd64/Packages.gz
 SHA512:
- 7fb526c4725fe9f3441e3a838bab506b3f44093d5bbe21a080839d31feb4acb31cc044e35b636ed59e232cd9987733e313c1ae99594b92d531f048272a80141a             1864 main/binary-amd64/Packages
- 5fac0548da0083ba6a78bb204f25708f9462a11b20bb02aafae057c699ddf0de45e57a4f4f4f769fc567a6d7f007a98a7f9b0e2a3545ee848442c45173e3b84a             1141 main/binary-amd64/Packages.gz
+ a5c7bef5cb1acf23326a4ea56a5f5a2a0816faee3441fdf2973e008b029000f8b3aeb91770565d1d1a8e08ce42885af1da5f18e8dddb722137f367b17297c5e3             1864 main/binary-amd64/Packages
+ 6485bf9cac5fafefaa4813794b5efd912a929db743e4e7fcb276b21bedcae9f33e16bb586def6027c34039f93339496dd2dbc35dd224b78c74c437493ec78cc5             1140 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQRp0OnYNpn5armGsG88JPhdiSpRfgUCaxXPHwAKCRA8JPhdiSpR
-fmwjAQCDodGNL0t5CWbokLlaMGCjk6qDp1VM0EDYnBMFAsIbPAD/cZtKv0ypr/NF
-wxy7UvqPAByv8DKAyS4HlJZQK+hseQs=
-=cXqr
+iHUEARYKAB0WIQRp0OnYNpn5armGsG88JPhdiSpRfgUCaxeCYQAKCRA8JPhdiSpR
+foaCAP9S9BMzMGFf3ZZCyYOo6HlD2frN6KOOeOsNQgU4ilU6rgEAyRgEPkxuiLUa
+x5iIUnAqE9mQSrDOLyqXHWGEQGxQLAY=
+=p5Yd
 -----END PGP SIGNATURE-----
