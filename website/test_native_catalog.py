@@ -47,11 +47,16 @@ class NativeCatalog(unittest.TestCase):
         m,n=fixture()
         with tempfile.TemporaryDirectory() as td:
             with self.assertRaises(ValueError):N["load"](m,td)
-            n["version"]="0.3.9+fbterm.19"
+            n["version"]="0.3.9+fbterm.999"
             (Path(td)/"native-release.json").write_text(json.dumps(n))
             with self.assertRaises(ValueError):N["load"](m,td)
         m["native_catalog_file"]="../native-release.json"
         with self.assertRaises(ValueError):N["load"](m,BASE)
+    def test_independent_native_release(self):
+        m,n=fixture(); self.assertEqual(m["version"],"0.3.9+fbterm.19"); self.assertEqual(n["version"],"0.3.9+fbterm.18")
+        self.assertEqual(len(N["validate"](m,n)),3)
+        self.assertIn("0.3.9+fbterm.18",N["install_commands"](m,n))
+        self.assertNotIn("0.3.9+fbterm.19",N["install_commands"](m,n))
     def test_reject_duplicate_profile(self):
         m,n=fixture();n["profiles"][1]=copy.deepcopy(n["profiles"][0])
         with self.assertRaises(ValueError):N["validate"](m,n)

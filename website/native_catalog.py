@@ -22,11 +22,14 @@ def require(ok,message):
 
 def validate(meta,native):
     require(meta.get("state")=="ready" and meta.get("package_mode")=="portable","Native addendum requires a ready portable release")
-    version=meta.get("version","")
-    match=re.fullmatch(r"\d+\.\d+\.\d+\+fbterm\.([1-9]\d*)",version)
-    require(match is not None,"Unsupported native release version")
-    prefix="/downloads/fbterm"+match.group(1)+"/"
-    require(isinstance(native,dict) and type(native.get("schema")) is int and native["schema"]==1 and native.get("state")=="ready" and native.get("version")==version,"Native catalog state or version mismatch")
+    require(isinstance(native,dict) and type(native.get("schema")) is int and native["schema"]==1 and native.get("state")=="ready","Native catalog state mismatch")
+    version=native.get("version","")
+    pattern=r"(\d+)\.(\d+)\.(\d+)\+fbterm\.([1-9]\d*)"
+    match=re.fullmatch(pattern,version)
+    portable=re.fullmatch(pattern,meta.get("version",""))
+    require(match is not None and portable is not None,"Unsupported release version")
+    require(tuple(map(int,match.groups())) <= tuple(map(int,portable.groups())),"Native release must not be newer than the portable stable release")
+    prefix="/downloads/fbterm"+match.group(4)+"/"
     require(meta.get("site_url")==SITE and meta.get("signing_fingerprint")==FINGERPRINT and native.get("signing_fingerprint")==FINGERPRINT,"Native signing identity mismatch")
     require(native.get("distribution_mode")=="optional-native-direct-download" and native.get("universal_recommended") is True and native.get("stable_apt_unchanged") is True,"Native packages must remain separate from stable APT")
     require(native.get("checksums_url")==prefix+"SHA256SUMS-native" and native.get("checksums_signature_url")==prefix+"SHA256SUMS-native.asc","Native checksums must be separate")
@@ -66,7 +69,7 @@ def load(meta,directory):
 
 def install_commands(meta,native):
     profiles=validate(meta,native)
-    v=meta["version"]
+    v=native["version"]
     base=SITE+native["checksums_url"].rsplit("/",1)[0]
     lines=[
         "# Bash. Install ca-certificates, curl and gnupg first if needed.",
@@ -111,10 +114,10 @@ def install_commands(meta,native):
 
 def section(meta,native):
     profiles=validate(meta,native)
-    version=meta["version"]
+    version=native["version"]
     checks=native["checksums_url"]; sig=native["checksums_signature_url"]
     mirror="https://github.com/gerabh1128/framebridge/releases/tag/v"+quote(version,safe=".")
-    parts=['<article class="prose" id="native-packages"><h2>Optional signed native packages</h2><p>These smaller amd64 DEBs use the distribution’s system Python. Choose only the matching package. The universal DEB and stable APT channel remain the recommended default. Native and portable variants share one package identity: switching variants is a deliberate cold-maintenance operation, not a normal upgrade or a second installation. Do not add native variants to the stable portable APT index.</p><p><a href="'+E(mirror)+'">GitHub release mirror</a> · <a href="/assets/native-release.json">Native release metadata</a></p></article><div class="profiles">']
+    parts=['<article class="prose" id="native-packages"><h2>Optional signed native packages — '+E(version)+'</h2><p>These are the separately versioned native release; the recommended universal stable release is '+E(meta["version"])+'. Do not downgrade an installed newer version. These smaller amd64 DEBs use the distribution’s system Python. Choose only the matching package. The universal DEB and stable APT channel remain the recommended default. Native and portable variants share one package identity: switching variants is a deliberate cold-maintenance operation, not a normal upgrade or a second installation. Do not add native variants to the stable portable APT index.</p><p><a href="'+E(mirror)+'">GitHub release mirror</a> · <a href="/assets/native-release.json">Native release metadata</a></p></article><div class="profiles">']
     for p in profiles:
         parts.append('<section class="profile-card" id="'+E(p["profile_id"])+'"><p class="section-label">amd64 · '+E(p["runtime"])+'</p><h2>'+E(p["label"])+'</h2><p class="hash">SHA-256: '+E(p["sha256"])+'</p><p>'+E(p["filename"])+' · '+format(p["size_bytes"],",")+' bytes</p><div class="actions"><a class="button primary" href="'+E(p["url"])+'" download>Download .deb</a><a class="button" href="'+E(p["signature_url"])+'">Package signature</a></div></section>')
     parts.append('</div><article class="prose"><h2>Verify and install a native DEB</h2><p>Before updating an existing installation, review jobs and detached effects, back up profiles and stop affected services and supervisors normally. Use an independent terminal. Follow the <a href="/docs/">command guide</a> and <a href="https://github.com/gerabh1128/framebridge/blob/main/docs/PACKAGE-MAINTENANCE.md">cold package maintenance guide</a>.</p><p><a href="'+E(checks)+'">Native SHA256SUMS</a> · <a href="'+E(sig)+'">Checksum signature</a> · <a href="'+E(meta["signing_key_url"])+'">Official archive key</a></p><p>The native examples select the matching amd64 distribution. Use Bash; install <code>ca-certificates curl gnupg</code> if needed. Do not use the normal install command to switch an already installed same-version variant. The stable APT origin publishes the universal package; if you elect to keep the native variant, review your enabled sources and future update candidates before maintenance.</p><div class="codebox"><pre><code>'+E(install_commands(meta,native))+'</code></pre></div>')
@@ -143,5 +146,5 @@ def decorate_announcement(meta,body,native):
     if native is None:return body
     validate(meta,native)
     body=replace_once(body," — signed portable Linux release"," — signed Linux release")
-    body=replace_once(body,"One amd64 DEB and a permanent signed APT channel for Debian 13, Ubuntu 24.04 and Linux Mint 22.x.","Recommended universal amd64 DEB and permanent signed APT channel, plus optional native packages for Debian 13, Ubuntu 24.04 and Linux Mint 22.x.")
+    body=replace_once(body,"One amd64 DEB and a permanent signed APT channel for Debian 13, Ubuntu 24.04 and Linux Mint 22.x.","Recommended universal amd64 DEB and permanent signed APT channel, plus optional native packages ("+E(native["version"])+") for Debian 13, Ubuntu 24.04 and Linux Mint 22.x.")
     return replace_once(body,'<p><a href="/download/">Download and verify</a></p></aside>','<p><a href="/download/">Download and verify</a> · <a href="/download/#native-packages">Native packages</a></p></aside>')

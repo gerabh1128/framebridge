@@ -4,7 +4,7 @@ import copy
 import hashlib
 import json
 import re
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, urlsplit, urljoin, unquote
 
 E = lambda value: html.escape(str(value), quote=True)
 FINGERPRINT = "69D0E9D83699F96AB986B06F3C24F85D892A517E"
@@ -90,6 +90,18 @@ def project_url(value, prefix=None):
         require(url.path.startswith(prefix), "Unexpected artifact route")
     return value
 
+def release_asset_url(value):
+    """Accept an origin download or a canonical asset from this public GitHub repository."""
+    require(isinstance(value, str), "Artifact URL must be text")
+    u=urlsplit(value)
+    if u.scheme=="https" and u.netloc=="github.com":
+        require(not u.query and not u.fragment, "Unexpected GitHub asset URL suffix")
+        path=unquote(u.path)
+        require(re.fullmatch(r"/gerabh1128/framebridge/releases/download/v[0-9]+\.[0-9]+\.[0-9]+(?:\+fbterm\.[1-9][0-9]*)?/[A-Za-z0-9][A-Za-z0-9._+~-]*",path),"Unexpected GitHub release asset route")
+        require(re.fullmatch(r"[A-Za-z0-9/._+~%-]+",u.path) and not re.search(r"%(?!2[Bb])",u.path),"Unexpected GitHub asset URL encoding")
+        return value
+    return project_url(value,"/downloads/")
+
 def paypal_donation_url(value):
     """Accept the public URL copied from PayPal's donation tools."""
     message = "Use the public PayPal donation URL without a payment account email."
@@ -117,8 +129,8 @@ def asset(spec):
     require(re.fullmatch("[a-f0-9]{64}", spec.get("sha256", "")), "Exact artifact SHA-256 required")
     require(isinstance(spec.get("size_bytes"), int) and spec["size_bytes"] > 0, "Exact artifact size required")
     require(re.fullmatch("[A-Za-z0-9][A-Za-z0-9._+~-]*", spec.get("filename", "")), "Safe artifact filename required")
-    project_url(spec.get("url", ""), "/downloads/")
-    project_url(spec.get("signature_url", ""), "/downloads/")
+    release_asset_url(spec.get("url", ""))
+    release_asset_url(spec.get("signature_url", ""))
 
 def validate(meta, ready):
     require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:\+fbterm\.[1-9][0-9]*)?", meta.get("version", "")), "Invalid public release version")
@@ -167,13 +179,19 @@ def validate_portable(meta,ready):
     if not ready:return
     require(meta.get("signing_fingerprint")==FINGERPRINT,"Unexpected official signing fingerprint")
     asset(profile)
-    for key,prefix in (("signing_key_url","/debian/"),("checksums_url","/downloads/"),("checksums_signature_url","/downloads/")):
-        project_url(meta.get(key,""),prefix)
+    project_url(meta.get("signing_key_url",""),"/debian/")
+    for key in ("checksums_url","checksums_signature_url"):
+        release_asset_url(meta.get(key,""))
     for spec in [meta.get("source"),*meta.get("dependency_sources",[])]:
         require(isinstance(spec,dict) and spec.get("verification")=="signed-checksums","Source must use signed checksums")
-        asset(dict(spec,signature_url=meta["checksums_signature_url"]))
+        checks=spec.get("checksums_url",meta["checksums_url"])
+        sig=spec.get("checksums_signature_url",meta["checksums_signature_url"])
+        release_asset_url(checks); release_asset_url(sig)
+        require(("checksums_url" in spec)==("checksums_signature_url" in spec),"Source manifest and signature must be paired")
+        asset(dict(spec,signature_url=sig))
     require(len(meta.get("dependency_sources",[]))==3,"Expected all three corresponding dependency assets")
-    project_url(meta["source_manifest"]["url"],"/downloads/")
+    release_asset_url(meta["source_manifest"]["url"])
+    if "runtime_sources_manifest_url" in meta: release_asset_url(meta["runtime_sources_manifest_url"])
 
 def portable_install_commands(meta):
     validate(meta,True)
@@ -184,10 +202,10 @@ def portable_install_commands(meta):
   set -eu
   mkdir -p framebridge-verified
   cd framebridge-verified
-  curl -fsSL '"""+base+meta["signing_key_url"]+"""' -o framebridge-stable-archive.gpg
-  curl -fsSL '"""+base+meta["checksums_url"]+"""' -o SHA256SUMS
-  curl -fsSL '"""+base+meta["checksums_signature_url"]+"""' -o SHA256SUMS.asc
-  curl -fsSL '"""+base+p["url"]+"""' -o '"""+p["filename"]+"""'
+  curl -fsSL '"""+urljoin(base,meta["signing_key_url"])+"""' -o framebridge-stable-archive.gpg
+  curl -fsSL '"""+urljoin(base,meta["checksums_url"])+"""' -o SHA256SUMS
+  curl -fsSL '"""+urljoin(base,meta["checksums_signature_url"])+"""' -o SHA256SUMS.asc
+  curl -fsSL '"""+urljoin(base,p["url"])+"""' -o '"""+p["filename"]+"""'
   info="$(gpg --batch --show-keys --with-colons framebridge-stable-archive.gpg 2>/dev/null)"
   test "$(printf '%s\n' "$info" | awk -F: '$1=="pub"{n++} END{print n+0}')" = 1
   test "$(printf '%s\n' "$info" | awk -F: '$1=="fpr"{print $10;exit}')" = '"""+FINGERPRINT+"""'
@@ -201,16 +219,16 @@ def portable_download(meta,support=""):
     validate(meta,meta["state"]=="ready")
     p=meta["profiles"][0]
     body='<main id="content"><div class="page-header"><div class="wrap"><p class="section-label">Download / Verify / Install</p><h1>One Linux package.</h1><p class="lead">Debian 13, Ubuntu 24.04 and Linux Mint 22.x — one amd64 binary and one signed APT channel.</p></div></div><div class="wrap page-content"><article class="prose">'
-    body+='<div class="release-notice"><strong>FrameBridge '+E(meta["version"])+'</strong> contains private Python 3.13.18 and an informational FBTERM history with job details, recorded duration and verified output. System Python remains unchanged. This exact release passed native Mint 22.3 graphical testing; support for other platforms follows the documented compatibility scope.</div>'
+    body+='<div class="release-notice"><strong>FrameBridge '+E(meta["version"])+'</strong> contains private Python 3.13.18 and an informational FBTERM history with job details, recorded duration and verified output. System Python remains unchanged. '+E(meta.get("provenance",{}).get("scope","See the release-specific validation record for the tested compatibility scope."))+'</div>'
     if support:body+='</article>'+support+'<article class="prose">'
     if meta["state"]!="ready":return body+'<p>Release preparation: download and installation are pending verification.</p></article></div></main>'
     body+='</article><div class="profiles"><section class="profile-card" id="linux-amd64-cp313"><p class="section-label">amd64 · Private CPython 3.13.18</p><h2>FrameBridge for Linux</h2><p>Permanent APT suite: <code>stable</code></p><p class="hash">SHA-256: '+E(p["sha256"])+'</p><p>'+E(p["filename"])+' · '+format(p["size_bytes"],",")+' bytes</p><div class="actions"><a class="button primary" href="'+E(p["url"])+'" download>Download .deb</a><a class="button" href="'+E(p["signature_url"])+'">Package signature</a></div></section></div><article class="prose">'
     body+='<h2>Verify and install</h2><p>Expected archive signing fingerprint:</p><p class="hash">'+FINGERPRINT+'</p><p><a href="'+E(meta["signing_key_url"])+'">Public key</a> · <a href="'+E(meta["checksums_url"])+'">SHA256SUMS</a> · <a href="'+E(meta["checksums_signature_url"])+'">Checksum signature</a></p><p>Verify the initial DEB before installing. For an existing installation, first review jobs and detached effects, back up profiles, stop affected services and supervisors normally, and run these steps from an independent terminal. The package refuses active replacement.</p>'+code(portable_install_commands(meta))
     body+='<h2 id="normal-updates">Updates from your normal Linux updater</h2><p>The verified DEB installs the scoped key and permanent source. Do not silently replace your earlier sources; review and disable only obsolete FrameBridge channels after verifying the new channel. To update, first prepare admission using the tray or <code>fb --state-dir PROFILE update prepare</code>. Existing jobs may finish; unknown outcomes remain blockers. Review other profiles, TTY/CUA and external effects, back up state and stop the affected services. Use the normal updater or:</p>'+code("sudo apt update\napt-cache policy framebridge-original-expanded\nsudo apt install --only-upgrade framebridge-original-expanded")
-    body+='<p>After verifying the package, start intended services, explicitly resume accepting jobs and check a fresh harmless receipt. This is not an unattended hot upgrade. Job inspection never submits or repeats the original command.</p><h2>Corresponding source and verification</h2><p>All source archives below are covered by the signed SHA256SUMS. Verify that signature and compare each downloaded file hash; individual source detached signatures are not asserted.</p><ul>'
+    body+='<p>After verifying the package, start intended services, explicitly resume accepting jobs and check a fresh harmless receipt. This is not an unattended hot upgrade. Job inspection never submits or repeats the original command.</p><h2>Corresponding source and verification</h2><p>Verify each source against its listed signed SHA256SUMS manifest and compare the downloaded file hash. Retained dependency archives have their own signed historical manifest; the current release manifest covers the corresponding current source.</p><ul>'
     for item in [meta["source"],*meta["dependency_sources"]]:
-        body+='<li><a href="'+E(item["url"])+'">'+E(item.get("label",item["filename"]))+'</a><br><span class="hash">SHA-256: '+E(item["sha256"])+'</span></li>'
-    body+='</ul><p><a href="'+E(meta["source_manifest"]["url"])+'">Source reconstruction manifest</a> · <a href="'+E(meta["source_manifest"]["url"].rsplit("/",1)[0]+"/RUNTIME-SOURCES-MANIFEST.json")+'">Runtime source inventory</a>. License: GNU GPLv3 only; third-party notices remain applicable.</p><p><a href="https://github.com/gerabh1128/framebridge/tree/apt-mirror">APT mirror and historical channels</a> · <a href="/docs/">Command guide</a></p></article></div></main>'
+        body+='<li><a href="'+E(item["url"])+'">'+E(item.get("label",item["filename"]))+'</a><br><span class="hash">SHA-256: '+E(item["sha256"])+'</span><br><a href="'+E(item.get("checksums_url",meta["checksums_url"]))+'">Signed checksums</a> · <a href="'+E(item.get("checksums_signature_url",meta["checksums_signature_url"]))+'">Checksum signature</a></li>'
+    body+='</ul><p><a href="'+E(meta["source_manifest"]["url"])+'">Source reconstruction manifest</a> · <a href="'+E(meta.get("runtime_sources_manifest_url",meta["source_manifest"]["url"].rsplit("/",1)[0]+"/RUNTIME-SOURCES-MANIFEST.json"))+'">Runtime source inventory</a>. License: GNU GPLv3 only; third-party notices remain applicable.</p><p><a href="https://github.com/gerabh1128/framebridge/tree/apt-mirror">APT mirror and historical channels</a> · <a href="/docs/">Command guide</a></p></article></div></main>'
     return body
 
 def apt_commands(meta, profile):

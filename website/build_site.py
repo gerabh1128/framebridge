@@ -152,7 +152,9 @@ support = f'''<main id="content">
 blog='''<main id="content"><div class="page-header"><div class="wrap"><p class="section-label">Development journal</p><h1>Notes from the bridge.</h1><p class="lead">Design decisions, release work and what we learn while using FrameBridge.</p></div></div><div class="wrap page-content narrow"><a class="news-link" href="/blog/2026-10-26-opening-framebridge/"><time datetime="2026-10-26">26 October 2026 · Project notes</time><strong>Opening FrameBridge: a shared interface for people and agents.</strong><span>Read the development note →</span></a></div></main>'''
 (DIST/'blog/index.html').write_text(page('Development journal',blog,'blog'))
 
-guide_path=ROOT/'repository/source/docs/COMMAND-GUIDE.json'
+guide_path=BASE/'command-guide.json'
+if not guide_path.exists():
+ guide_path=ROOT/'repository/source/docs/COMMAND-GUIDE.json'
 if not guide_path.exists():
  guide_path=ROOT/'source/docs/COMMAND-GUIDE.json'
 guides={}

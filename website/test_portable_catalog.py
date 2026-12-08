@@ -21,6 +21,17 @@ class PortableCatalog(unittest.TestCase):
         self.assertNotIn("Three distribution profiles",h)
         self.assertIn("signed SHA256SUMS",h)
         self.assertEqual(subprocess.run(["bash","-n"],input=C["portable_install_commands"](m),text=True,capture_output=True).returncode,0)
+    def test_current_github_assets_and_historical_manifests(self):
+        m=json.loads((BASE/"release.json").read_text()); C["validate"](m,True)
+        self.assertEqual(m["version"],"0.3.9+fbterm.19")
+        self.assertIn("https://github.com/gerabh1128/framebridge/releases/download/",C["portable_install_commands"](m))
+        self.assertNotIn("betancourt.onehttps://",C["portable_install_commands"](m))
+        self.assertIn("/downloads/fbterm18/SHA256SUMS",C["download"](m))
+        guide=C["publication_guide"]((BASE/"command-guide.json").read_bytes())
+        self.assertEqual(guide["version"],m["version"])
+        self.assertEqual(guide["guide_sha256"],C["guide_digest"]({k:v for k,v in guide.items() if k!="guide_sha256"}))
+        for bad in ("https://evil.example/gerabh1128/framebridge/releases/download/v0.3.9/foo.deb","https://github.com/other/framebridge/releases/download/v0.3.9/foo.deb","https://github.com/gerabh1128/framebridge/releases/download/v0.3.9/%2Ffoo.deb"):
+            with self.assertRaises(ValueError): C["release_asset_url"](bad)
     def test_reject_wrong_suite_and_extra_profiles(self):
         m=fixture();m["profiles"][0]["suite"]="trixie"
         with self.assertRaises(ValueError):C["validate"](m,True)

@@ -146,7 +146,9 @@ def main():
                 dependency['verification']='signed-checksums'
         (web/'release.json').write_text(json.dumps(fixture))
         (temp/'source/docs').mkdir(parents=True)
-        shutil.copyfile(BASE.parent/'source/docs/COMMAND-GUIDE.json',temp/'source/docs/COMMAND-GUIDE.json')
+        guide_override=BASE/'command-guide.json'
+        if guide_override.exists():shutil.copyfile(guide_override,web/'command-guide.json')
+        else:shutil.copyfile(BASE.parent/'source/docs/COMMAND-GUIDE.json',temp/'source/docs/COMMAND-GUIDE.json')
         result=subprocess.run(['/usr/bin/python3','-I','-S',str(web/'build_site.py')],capture_output=True,text=True,timeout=10)
         if result.returncode:failures.append('Synthetic-ready rendering failed: '+result.stderr[-600:])
         else:

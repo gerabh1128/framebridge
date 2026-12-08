@@ -1,3 +1,12 @@
+# 0.3.9+fbterm.19 — signed portable stable Linux release
+
+- FBTERM identifies the remote executor and shows verified output and exit code.
+- Final receipts reconcile recorded jobs without replaying them; node reachability is distinct from admission.
+- Maintenance preserves paused admission until explicitly resumed.
+- Signed universal amd64 DEB and stable APT are .19; optional native DEBs remain at .18. No local AI integration or Windows installer in this public release.
+- Debian 13 isolated VM upgrade from .18 and rollback were tested. Ubuntu and Mint lifecycle were not rerun for .19.
+- [Signed release](https://github.com/gerabh1128/framebridge/releases/tag/v0.3.9%2Bfbterm.19) · [Source record](docs/RELEASE-SOURCE-0.3.9+fbterm.19.md) · [Installation](https://framebridge.betancourt.one/download/)
+
 # 0.3.9+fbterm.18 — informational FBTERM
 
 - Simplify the local job context menu to read-only details, verified output, and copy ID; no request, edit, or cancellation controls.

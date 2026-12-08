@@ -8,72 +8,80 @@
       "url": "/downloads/fbterm18/FrameBridge-CPython-3.13.18-20261110-runtime-sources.tar",
       "sha256": "40a3de7801956e5b7648668e0287a528b3ce537b23c8635206ca2669c23a2e9d",
       "size_bytes": 162846720,
-      "label": "Pinned CPython and native runtime sources",
-      "verification": "signed-checksums"
+      "label": "Pinned CPython and native runtime sources (retained .18 signed source inventory)",
+      "verification": "signed-checksums",
+      "checksums_url": "/downloads/fbterm18/SHA256SUMS",
+      "checksums_signature_url": "/downloads/fbterm18/SHA256SUMS.asc"
     },
     {
       "filename": "FrameBridge-0.3.1-Community-Preview1-dependency-sources.tar.gz",
       "url": "/downloads/fbterm18/FrameBridge-0.3.1-Community-Preview1-dependency-sources.tar.gz",
       "sha256": "64540a85bd65eac3f394d8c0a967cacbc00e112676d57d644dcd1bb691c1926a",
       "size_bytes": 82606998,
-      "label": "Historical Python and Rust dependency sources",
-      "verification": "signed-checksums"
+      "label": "Historical Python and Rust dependency sources (retained .18 signed source inventory)",
+      "verification": "signed-checksums",
+      "checksums_url": "/downloads/fbterm18/SHA256SUMS",
+      "checksums_signature_url": "/downloads/fbterm18/SHA256SUMS.asc"
     },
     {
       "filename": "FrameBridge-0.3.1-tunnel-client-dependency-sources.tar.gz",
       "url": "/downloads/fbterm18/FrameBridge-0.3.1-tunnel-client-dependency-sources.tar.gz",
       "sha256": "6445d4f0e773aba833fe5c610fbae54102b92de2ce636438f769f21e890c2bd9",
       "size_bytes": 26941745,
-      "label": "Tunnel client dependency sources",
-      "verification": "signed-checksums"
+      "label": "Tunnel client dependency sources (retained .18 signed source inventory)",
+      "verification": "signed-checksums",
+      "checksums_url": "/downloads/fbterm18/SHA256SUMS",
+      "checksums_signature_url": "/downloads/fbterm18/SHA256SUMS.asc"
     }
   ],
-  "version": "0.3.9+fbterm.18",
+  "version": "0.3.9+fbterm.19",
   "state": "ready",
-  "release_date": "2026-11-25",
-  "distribution": "Debian 13 \u00b7 Ubuntu 24.04 \u00b7 Linux Mint 22.x",
+  "release_date": "2026-12-08",
+  "distribution": "Debian 13 · Ubuntu 24.04 · Linux Mint 22.x",
   "architecture": "amd64",
   "site_url": "https://framebridge.betancourt.one",
   "git_url": "/git/gerardo/framebridge",
   "git_clone_url": "https://framebridge.betancourt.one/git/gerardo/framebridge.git",
   "signing_key_url": "/debian/stable/framebridge-archive-keyring.gpg",
   "signing_fingerprint": "69D0E9D83699F96AB986B06F3C24F85D892A517E",
-  "checksums_url": "/downloads/fbterm18/SHA256SUMS",
-  "checksums_signature_url": "/downloads/fbterm18/SHA256SUMS.asc",
+  "checksums_url": "https://github.com/gerabh1128/framebridge/releases/download/v0.3.9%2Bfbterm.19/SHA256SUMS",
+  "checksums_signature_url": "https://github.com/gerabh1128/framebridge/releases/download/v0.3.9%2Bfbterm.19/SHA256SUMS.sig",
   "source": {
-    "filename": "FrameBridge-0.3.9+fbterm.18-source.tar.gz",
-    "url": "/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-source.tar.gz",
-    "sha256": "a2efa42ccc0d7523514e5e1b3b449c305265089eae5be688e9575b2995b0abcf",
-    "size_bytes": 18818956,
+    "filename": "FrameBridge-0.3.9+fbterm.19-source.tar.gz",
+    "url": "https://github.com/gerabh1128/framebridge/releases/download/v0.3.9%2Bfbterm.19/FrameBridge-0.3.9%2Bfbterm.19-source.tar.gz",
+    "sha256": "c9622e6add810df0d9ccf7ee23fdedf96b4f5f1735c791a8314852f337890781",
+    "size_bytes": 18874507,
     "label": "Corresponding FrameBridge source",
-    "verification": "signed-checksums"
+    "verification": "signed-checksums",
+    "signature_url": "https://github.com/gerabh1128/framebridge/releases/download/v0.3.9%2Bfbterm.19/FrameBridge-0.3.9%2Bfbterm.19-source.tar.gz.sig"
   },
   "profiles": [
     {
-      "filename": "FrameBridge-0.3.9+fbterm.18-linux-amd64-cp313.deb",
-      "url": "/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-linux-amd64-cp313.deb",
-      "sha256": "8d462384089417c1435074828ad29a536bac77a6824ea076b5bdfc184aae6ec4",
-      "size_bytes": 75233872,
+      "filename": "FrameBridge-0.3.9+fbterm.19-linux-amd64-cp313.deb",
+      "url": "https://github.com/gerabh1128/framebridge/releases/download/v0.3.9%2Bfbterm.19/FrameBridge-0.3.9%2Bfbterm.19-linux-amd64-cp313.deb",
+      "sha256": "90fe068241e00edc8fef7541bf43f7121741b22130167627aa3e62272106cea5",
+      "size_bytes": 75288816,
       "label": "FrameBridge portable Linux",
       "profile_id": "linux-amd64-cp313",
       "suite": "stable",
       "python": "3.13.18",
       "architecture": "amd64",
-      "signature_url": "/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-linux-amd64-cp313.deb.asc"
+      "signature_url": "https://github.com/gerabh1128/framebridge/releases/download/v0.3.9%2Bfbterm.19/FrameBridge-0.3.9%2Bfbterm.19-linux-amd64-cp313.deb.sig"
     }
   ],
   "source_manifest": {
-    "filename": "FrameBridge-0.3.9+fbterm.18-source-manifest.json",
-    "url": "/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-source-manifest.json",
-    "sha256": "c8f824ff90f14a08c6d3e08203ef039f25f6f40de08fe5ad89016f6407a4dbd2",
-    "size_bytes": 297804
+    "filename": "SOURCE-ARCHIVE-MANIFEST.json",
+    "url": "https://github.com/gerabh1128/framebridge/releases/download/v0.3.9%2Bfbterm.19/SOURCE-ARCHIVE-MANIFEST.json",
+    "sha256": "96612e40c51fb10937696ca8e8fce3b5a187ab4b42bc700a9d6802da78839c19",
+    "size_bytes": 300876
   },
   "provenance": {
-    "scope": "Exact signed amd64 DEB and corresponding source; verified APT delivery; exact-package read-only GTK menu, persistent viewer and cold upgrade validated on Linux Mint 22.3. Debian 13 and Ubuntu 24.04 are supported portable targets; full native graphical acceptance of this version on Ubuntu has not been repeated.",
-    "artifact_status": "signed-and-https-verified"
+    "scope": "Signed portable amd64 DEB and corresponding source; .19 cold upgrade from .18 and rollback tested in an isolated Debian 13 VM. Ubuntu and Linux Mint remain supported portable targets; .19 lifecycle and graphical tests were not rerun on those platforms.",
+    "artifact_status": "signed-release-and-apt-metadata-verified"
   },
   "apt_repository_url": "https://framebridge.betancourt.one/debian/stable/",
   "previous_apt_repository_url": "https://framebridge.betancourt.one/debian/fbterm15/",
   "package_mode": "portable",
-  "native_catalog_file": "native-release.json"
+  "native_catalog_file": "native-release.json",
+  "runtime_sources_manifest_url": "/downloads/fbterm18/RUNTIME-SOURCES-MANIFEST.json"
 }

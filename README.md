@@ -27,6 +27,8 @@ FrameBridge provides deterministic job scheduling, resource reservations, durabl
 
 The portable .19 DEB contains a private CPython 3.13.18 runtime and does not replace system Python. [Download the .19 DEB](https://github.com/gerabh1128/framebridge/releases/download/v0.3.9%2Bfbterm.19/FrameBridge-0.3.9%2Bfbterm.19-linux-amd64-cp313.deb) and verify it using the checksums and detached signatures on [its GitHub release](https://github.com/gerabh1128/framebridge/releases/tag/v0.3.9%2Bfbterm.19). Upgrade and rollback from .18 were verified in an isolated Debian 13 VM. The permanent signed APT channel also distributes the portable .19 with the same independently trusted archive key.
 
+The exact .19 portable package passed isolated Debian 13 upgrade and rollback testing; Ubuntu and Mint lifecycle tests were not rerun. See the [.19 signed source record](docs/RELEASE-SOURCE-0.3.9+fbterm.19.md).
+
 The exact .18 package passed native Linux Mint 22.3 X11 tests and was installed and checked on Debian 13. Equivalent new Ubuntu graphical certification is not claimed. See the [release-source record](docs/RELEASE-SOURCE-0.3.9+fbterm.18.md).
 
 ### Optional native packages (.18)

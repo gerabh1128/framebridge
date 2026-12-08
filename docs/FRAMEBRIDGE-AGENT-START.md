@@ -4,11 +4,11 @@ This is a setup and verification workflow for an assistant that **already has au
 
 The currently tested connection is the manual ChatGPT workflow. A coding assistant can help prepare it through the CLI; this document does not claim drop-in integration with every AI client.
 
-**FrameBridge 0.3.9** has amd64 package profiles for Debian 13, Ubuntu 24.04 and Linux Mint 22.x. Before installation, verify the package profile, checksum and signature. Before connecting to an existing node, check the version actually installed there. [Official download page](https://framebridge.betancourt.one/download/) · [0.3.9 source-to-artifact record](RELEASE-SOURCE-0.3.9.md)
+**FrameBridge 0.3.9+fbterm.19** is the recommended universal amd64 Linux release for Debian 13, Ubuntu 24.04 and Linux Mint 22.x. Optional native packages are separately versioned at .18. Verify the matching package, checksum and signature; check the version actually installed before connecting. [Official download page](https://framebridge.betancourt.one/download/) · [.19 source-to-artifact record](RELEASE-SOURCE-0.3.9+fbterm.19.md)
 
 ## Before handing over
 
-Give the assistant the computer you want to work on, the intended task, and the local path of the reviewed matching package. Use the [README's package matrix](../README.md#1-install-the-matching-package). If this is a pilot beside an existing installation, identify a new isolated `--state-dir` and the existing services that must remain running.
+Give the assistant the computer you want to work on, the intended task, and the local path of the reviewed matching package. Use the [README's package matrix](../README.md#1-install-the-matching-package). For a pilot beside an existing installation, use a separate VM or OS; a separate state directory does not isolate shared package files. Preserve existing services and follow cold maintenance for upgrades.
 
 Name both the computer receiving the assistant's tool call and the intended execution target. `LOCAL` means the current FrameBridge receiver, not a fixed computer called WORKSTATION or the computer displaying the chat. Discover enrolled nodes and use their confirmed aliases or IDs. A legacy connector can have a different default target; changing endpoints does not preserve that default automatically.
 
