@@ -13,9 +13,11 @@ FrameBridge provides deterministic job scheduling, resource reservations, durabl
 
 ## Linux distribution
 
-**Current release: FrameBridge 0.3.9+fbterm.18 — signed Linux release, with a recommended universal DEB and optional native packages.**
+**Latest direct download: FrameBridge 0.3.9+fbterm.19 — signed portable Linux amd64 DEB for ChatGPT, without local AI integration.**
 
-[**Download the current release on GitHub**](https://github.com/gerabh1128/framebridge/releases/tag/v0.3.9%2Bfbterm.18) · [Official installation and verification guide](https://framebridge.betancourt.one/download/) · [FrameBridge on PeerPush](https://peerpush.com/p/framebridge-nrns)
+**Signed stable APT and optional native packages remain at 0.3.9+fbterm.18.**
+
+[**Download .19 on GitHub**](https://github.com/gerabh1128/framebridge/releases/tag/v0.3.9%2Bfbterm.19) · [Official installation and verification guide](https://framebridge.betancourt.one/download/) · [FrameBridge on PeerPush](https://peerpush.com/p/framebridge-nrns)
 
 | Supported Linux distribution | Architecture | Recommended installer | Optional native installer |
 | --- | --- | --- | --- |
@@ -23,13 +25,13 @@ FrameBridge provides deterministic job scheduling, resource reservations, durabl
 | Ubuntu 24.04 | amd64 | Universal DEB | [Native DEB](https://framebridge.betancourt.one/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-ubuntu24.04-amd64-py312.deb) |
 | Linux Mint 22.x | amd64 | Universal DEB | [Native DEB](https://framebridge.betancourt.one/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-mint22-amd64-py312.deb) |
 
-The same signed DEB (75,233,872 bytes) contains a private CPython 3.13.18 runtime for all three targets; it does not replace system Python. [Download the DEB from GitHub Releases](https://github.com/gerabh1128/framebridge/releases/download/v0.3.9%2Bfbterm.18/FrameBridge-0.3.9%2Bfbterm.18-linux-amd64-cp313.deb), then independently verify the signed checksums and signing fingerprint using the official guide before installation. The signed APT channel uses a permanent URI and the independently trusted archive key. Earlier releases remain historical. Optional native packages were added to this same stable release on 29 November 2026.
+The portable .19 DEB contains a private CPython 3.13.18 runtime and does not replace system Python. [Download the .19 DEB](https://github.com/gerabh1128/framebridge/releases/download/v0.3.9%2Bfbterm.19/FrameBridge-0.3.9%2Bfbterm.19-linux-amd64-cp313.deb) and verify it using the checksums and detached signatures on [its GitHub release](https://github.com/gerabh1128/framebridge/releases/tag/v0.3.9%2Bfbterm.19). Upgrade and rollback from .18 were verified in an isolated Debian 13 VM. The permanent signed APT channel is unchanged and continues to distribute .18 with its independently trusted archive key.
 
 The exact .18 package passed native Linux Mint 22.3 X11 tests and was installed and checked on Debian 13. Equivalent new Ubuntu graphical certification is not claimed. See the [release-source record](docs/RELEASE-SOURCE-0.3.9+fbterm.18.md).
 
-### Optional native packages
+### Optional native packages (.18)
 
-The native DEBs use system Python 3.13 on Debian 13 and system Python 3.12 on Ubuntu 24.04 and Linux Mint 22.x. Verify the matching package and detached signature using the [native installation and verification guide](https://framebridge.betancourt.one/download/#native-packages), [signed native checksums](https://framebridge.betancourt.one/downloads/fbterm18/SHA256SUMS-native) and [checksum signature](https://framebridge.betancourt.one/downloads/fbterm18/SHA256SUMS-native.asc). The native and universal variants share the same package name/version/architecture; select only one, use cold maintenance before switching, and do not mix native variants into the stable portable APT index. The recommended universal DEB and permanent signed APT channel are unchanged.
+The native DEBs use system Python 3.13 on Debian 13 and system Python 3.12 on Ubuntu 24.04 and Linux Mint 22.x. Verify the matching package and detached signature using the [native installation and verification guide](https://framebridge.betancourt.one/download/#native-packages), [signed native checksums](https://framebridge.betancourt.one/downloads/fbterm18/SHA256SUMS-native) and [checksum signature](https://framebridge.betancourt.one/downloads/fbterm18/SHA256SUMS-native.asc). The native and universal variants share the same package name/version/architecture; select only one, use cold maintenance before switching, and do not mix native variants into the stable portable APT index. These are .18 packages; the .19 direct download is portable only.
 
 Native cold installation, reboot, busy replacement refusal, cold reinstall, signed .15 rollback, .18 recovery and verified local FBTERM execution passed on the three supported distributions. Mint 22.3 X11 also passed the real GTK menu test. No fresh graphical Debian/Ubuntu certification or external ChatGPT connection test is claimed. See the release-source record for distinct corresponding-source identities.
 
@@ -49,10 +51,10 @@ Start on the Linux computer you want to connect, with a person at its terminal o
 
 The recommended universal amd64 DEB contains the fixed CPython 3.13.18 runtime. System Python is retained for GTK/GI and system maintenance. Supported release targets are Debian 13, Ubuntu 24.04 and Mint 22.x; other releases, architectures and native Wayland control are not certified by this assembly.
 
-Obtain the published DEB and detached signature through the [official download page](https://framebridge.betancourt.one/download/) or the [current GitHub Release](https://github.com/gerabh1128/framebridge/releases/tag/v0.3.9%2Bfbterm.18). Independently verify the archive fingerprint, signature and hash before installation.
+Obtain the published DEB and detached signature through the [official download page](https://framebridge.betancourt.one/download/) or the [.19 GitHub release](https://github.com/gerabh1128/framebridge/releases/tag/v0.3.9%2Bfbterm.19). Independently verify the archive fingerprint, signature and hash before installation.
 
 ~~~bash
-sudo apt install ./FrameBridge-0.3.9+fbterm.18-linux-amd64-cp313.deb
+sudo apt install ./FrameBridge-0.3.9+fbterm.19-linux-amd64-cp313.deb
 ~~~
 
 The verified universal DEB installs the scoped deb822 APT source and its public key. The permanent URI is https://framebridge.betancourt.one/debian/stable/ (stable/main). Do not activate it until the signed catalog and index are available. Preserve or disable old sources explicitly; this package never silently removes them. APT update refreshes indexes; the system updater or apt upgrade installs available upgrades.
