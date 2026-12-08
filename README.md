@@ -15,7 +15,7 @@ FrameBridge provides deterministic job scheduling, resource reservations, durabl
 
 **Latest direct download: FrameBridge 0.3.9+fbterm.19 — signed portable Linux amd64 DEB for ChatGPT, without local AI integration.**
 
-**Signed stable APT and optional native packages remain at 0.3.9+fbterm.18.**
+**Signed stable APT also supplies 0.3.9+fbterm.19. Optional native packages remain at 0.3.9+fbterm.18.**
 
 [**Download .19 on GitHub**](https://github.com/gerabh1128/framebridge/releases/tag/v0.3.9%2Bfbterm.19) · [Official installation and verification guide](https://framebridge.betancourt.one/download/) · [FrameBridge on PeerPush](https://peerpush.com/p/framebridge-nrns)
 
@@ -25,7 +25,7 @@ FrameBridge provides deterministic job scheduling, resource reservations, durabl
 | Ubuntu 24.04 | amd64 | Universal DEB | [Native DEB](https://framebridge.betancourt.one/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-ubuntu24.04-amd64-py312.deb) |
 | Linux Mint 22.x | amd64 | Universal DEB | [Native DEB](https://framebridge.betancourt.one/downloads/fbterm18/FrameBridge-0.3.9+fbterm.18-mint22-amd64-py312.deb) |
 
-The portable .19 DEB contains a private CPython 3.13.18 runtime and does not replace system Python. [Download the .19 DEB](https://github.com/gerabh1128/framebridge/releases/download/v0.3.9%2Bfbterm.19/FrameBridge-0.3.9%2Bfbterm.19-linux-amd64-cp313.deb) and verify it using the checksums and detached signatures on [its GitHub release](https://github.com/gerabh1128/framebridge/releases/tag/v0.3.9%2Bfbterm.19). Upgrade and rollback from .18 were verified in an isolated Debian 13 VM. The permanent signed APT channel is unchanged and continues to distribute .18 with its independently trusted archive key.
+The portable .19 DEB contains a private CPython 3.13.18 runtime and does not replace system Python. [Download the .19 DEB](https://github.com/gerabh1128/framebridge/releases/download/v0.3.9%2Bfbterm.19/FrameBridge-0.3.9%2Bfbterm.19-linux-amd64-cp313.deb) and verify it using the checksums and detached signatures on [its GitHub release](https://github.com/gerabh1128/framebridge/releases/tag/v0.3.9%2Bfbterm.19). Upgrade and rollback from .18 were verified in an isolated Debian 13 VM. The permanent signed APT channel also distributes the portable .19 with the same independently trusted archive key.
 
 The exact .18 package passed native Linux Mint 22.3 X11 tests and was installed and checked on Debian 13. Equivalent new Ubuntu graphical certification is not claimed. See the [release-source record](docs/RELEASE-SOURCE-0.3.9+fbterm.18.md).
 
